@@ -38,7 +38,10 @@ export const createConfigService = (filePath: string): ConfigService => {
 
   const persist = (cfg: AppConfig): void => {
     mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, JSON.stringify(cfg, null, 2), "utf8");
+    // 派生字段不落盘
+    const { hasSearchCredential: _drop, ...disk } = cfg;
+    void _drop;
+    writeFileSync(filePath, JSON.stringify(disk, null, 2), "utf8");
   };
 
   return {

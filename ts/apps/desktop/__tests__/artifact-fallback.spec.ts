@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   OFFICE_DOWNGRADE_BANNER,
   coverTitleFromQuery,
+  detectOfficeFallbackTool,
   downgradeOfficePathToMarkdown,
   fallbackArtifactPath,
   fallbackCoverSvg,
+  officeFallbackPath,
   requestsFileArtifact,
   requestsImageArtifact,
   requestsImageGeneration,
   requestsSlideOrDeck,
+  resolveHostArtifactFallback,
   resolveMissingArtifact,
 } from "../src/main/artifact-fallback.js";
 
@@ -84,5 +87,49 @@ describe("artifact fallback", () => {
   it("does not treat preview/show requests as image generation", () => {
     expect(requestsImageGeneration("预览刚才生图的产物")).toBe(false);
     expect(requestsImageGeneration("在预览区域展示")).toBe(false);
+  });
+
+  it("P1: prefers create_docx/pptx/xlsx when tools are registered", () => {
+    expect(detectOfficeFallbackTool("请生成季度报告 quarterly.docx")).toBe("create_docx");
+    expect(detectOfficeFallbackTool("请做一份带封面的幻灯片")).toBe("create_pptx");
+    expect(detectOfficeFallbackTool("生成一份销售表格")).toBe("create_xlsx");
+    expect(officeFallbackPath("请生成 quarterly.docx", "t1", "create_docx")).toBe("quarterly.docx");
+
+    const has = (name: string) =>
+      name === "create_docx" || name === "create_pptx" || name === "create_xlsx";
+    const doc = resolveHostArtifactFallback(
+      "请生成季度报告 quarterly.docx",
+      "task-1",
+      "标题\n\n第一段。",
+      has,
+    );
+    expect(doc.kind).toBe("office");
+    if (doc.kind === "office") {
+      expect(doc.tool).toBe("create_docx");
+      expect(doc.path).toBe("quarterly.docx");
+      expect(doc.params["path"]).toBe("quarterly.docx");
+      expect(doc.params["body"]).toEqual(["标题", "第一段。"]);
+    }
+
+    const slide = resolveHostArtifactFallback("请做一份带封面的幻灯片", "task-2", "要点A\n要点B", has);
+    expect(slide.kind).toBe("office");
+    if (slide.kind === "office") {
+      expect(slide.tool).toBe("create_pptx");
+      expect(slide.path).toBe("artifacts/task-2/slides.pptx");
+    }
+  });
+
+  it("P1: falls back to markdown write_file when Office tools absent", () => {
+    const artifact = resolveHostArtifactFallback(
+      "请生成季度报告 quarterly.docx",
+      "task-1",
+      "正文",
+      () => false,
+    );
+    expect(artifact.kind).toBe("write_file");
+    if (artifact.kind === "write_file") {
+      expect(artifact.path).toBe("quarterly.md");
+      expect(artifact.content.startsWith(OFFICE_DOWNGRADE_BANNER.trim())).toBe(true);
+    }
   });
 });

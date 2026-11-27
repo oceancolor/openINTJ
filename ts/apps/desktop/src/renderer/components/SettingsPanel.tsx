@@ -18,7 +18,7 @@ import type {
   ModelProvider,
   WorkspaceInfo,
 } from "../../shared/ipc-protocol.js";
-import { DEFAULT_MODEL_PROFILES } from "../../shared/ipc-protocol.js";
+import { DEFAULT_MODEL_PROFILES, SEARCH_CREDENTIAL_ID } from "../../shared/ipc-protocol.js";
 
 const isError = (r: unknown): r is { error: string } =>
   typeof r === "object" && r !== null && "error" in r;
@@ -28,6 +28,7 @@ type ChangeEvent = { event: string; path: string; ts: number };
 const PROVIDERS = ["auto", "mock", "ollama", "hunyuan", "kimi", "minimax", "glm"] as const;
 const EMBED_PROVIDERS = ["auto", "simple", "ollama", "xenova", "mock"] as const;
 const RETRIEVAL = ["vector", "hybrid"] as const;
+const SEARCH_PROVIDERS = ["tavily", "brave"] as const;
 
 interface ToggleRow {
   key: keyof AppConfig;
@@ -75,6 +76,7 @@ export const SettingsPanel: React.FC = () => {
     model: "",
     baseUrl: "",
   });
+  const [searchKeyDraft, setSearchKeyDraft] = React.useState("");
 
   const refresh = React.useCallback(async (): Promise<void> => {
     const api = window.openintj;
@@ -549,6 +551,106 @@ export const SettingsPanel: React.FC = () => {
             ))}
           </select>
         </label>
+
+        <div className="space-y-2 rounded border border-line p-2">
+          <div className="text-muted font-medium">联网搜索</div>
+          <div className="text-muted text-[11px]">
+            站点审查 / 实时查证需要 Tavily 或 Brave。Key 写入系统安全存储，不进配置 JSON。
+            {cfg.hasSearchCredential ? " （当前已配置）" : " （当前未配置）"}
+          </div>
+          <label className="flex items-center gap-2">
+            <span className="w-24 text-muted">Provider</span>
+            <select
+              value={cfg.searchProvider ?? "tavily"}
+              disabled={busy}
+              onChange={(e) =>
+                void patch({
+                  searchProvider: e.target.value as NonNullable<AppConfig["searchProvider"]>,
+                })
+              }
+              className="bg-inset text-ink rounded px-1 py-0.5"
+            >
+              {SEARCH_PROVIDERS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted">API Key</span>
+            <input
+              type="password"
+              placeholder={cfg.hasSearchCredential ? "已保存 — 输入新 Key 可覆盖" : "tvly-… / BSA…"}
+              value={searchKeyDraft}
+              disabled={busy}
+              onChange={(e) => setSearchKeyDraft(e.target.value)}
+              className="bg-inset text-ink rounded px-2 py-1"
+            />
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy || !searchKeyDraft.trim()}
+              onClick={() => {
+                void (async () => {
+                  const api = window.openintj;
+                  if (!api) return;
+                  setBusy(true);
+                  setError(undefined);
+                  try {
+                    if (!cfg.searchProvider) {
+                      await patch({ searchProvider: "tavily" });
+                    }
+                    const result = await api.setModelCredential({
+                      profileId: SEARCH_CREDENTIAL_ID,
+                      apiKey: searchKeyDraft.trim(),
+                    });
+                    if (!result.ok) {
+                      setError(result.error ?? "保存搜索 Key 失败");
+                      return;
+                    }
+                    setSearchKeyDraft("");
+                    setSaved(true);
+                    await refresh();
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
+              }}
+              className="px-2 py-1 rounded bg-ink text-white disabled:bg-[#e8e9e3] disabled:text-muted"
+            >
+              保存搜索 Key
+            </button>
+            {cfg.hasSearchCredential ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  void (async () => {
+                    const api = window.openintj;
+                    if (!api) return;
+                    setBusy(true);
+                    try {
+                      await api.deleteModelCredential(SEARCH_CREDENTIAL_ID);
+                      setSearchKeyDraft("");
+                      await refresh();
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  })();
+                }}
+                className="px-2 py-1 rounded border border-line text-muted"
+              >
+                清除 Key
+              </button>
+            ) : null}
+          </div>
+        </div>
 
         {TOGGLES.map((t) => (
           <label key={t.key} className="flex items-start gap-2 cursor-pointer">

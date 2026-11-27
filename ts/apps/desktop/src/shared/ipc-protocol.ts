@@ -1139,12 +1139,24 @@ export const AppConfigSchema = z.object({
   /** RFC-007 bounded DAG orchestration for planning/analysis. */
   enableTaskPool: z.boolean().optional(),
   autoUpdate: z.boolean().optional(),
+  /** 联网搜索 provider（Tavily / Brave）；API Key 走 CredentialStore id=`web-search`。 */
+  searchProvider: z.enum(["tavily", "brave"]).optional(),
+  /**
+   * 只读派生：是否已配置搜索 Key（CredentialStore / 环境变量）。
+   * 不落盘；updateConfig 补丁里会被忽略。
+   */
+  hasSearchCredential: z.boolean().optional(),
 });
 export type AppConfig = z.infer<typeof AppConfigSchema>;
 
 /** updateConfig ???AppConfig ???????*/
-export const AppConfigPatchSchema = AppConfigSchema.partial();
+export const AppConfigPatchSchema = AppConfigSchema.partial().omit({
+  hasSearchCredential: true,
+});
 export type AppConfigPatch = z.infer<typeof AppConfigPatchSchema>;
+
+/** CredentialStore id for desktop-configured web search API key. */
+export const SEARCH_CREDENTIAL_ID = "web-search";
 
 /** Keys that require reassembling the Desktop agent (in-process hot reload). */
 export const AGENT_RUNTIME_CONFIG_KEYS = [
@@ -1164,6 +1176,7 @@ export const AGENT_RUNTIME_CONFIG_KEYS = [
   "enableSkillLearning",
   "enableClassifier",
   "enableTaskPool",
+  "searchProvider",
 ] as const satisfies ReadonlyArray<keyof AppConfig>;
 
 export const isAgentRuntimeConfigPatch = (patch: AppConfigPatch): boolean =>

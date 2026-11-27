@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type LlmClient, deriveHistory } from "@openintj/core";
 import { JsonGrantStore } from "@openintj/plane-governance";
 import { afterAll, describe, expect, it } from "vitest";
-import { assembleAgent } from "../src/agent.js";
+import { assembleAgent, assembleAgentAsync } from "../src/agent.js";
 
 const tmpDirs: string[] = [];
 afterAll(() => {
@@ -618,6 +618,27 @@ describe("assembleAgent E2E (mock LLM)", () => {
     expect(agent.execution.toolHub.has("create_pptx")).toBe(true);
     expect(agent.execution.toolHub.has("create_xlsx")).toBe(true);
   });
+
+  it("P1-8: CLI shadow memory opt-in with dataDir + canonical", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "openintj-cli-shadow-"));
+    tmpDirs.push(dir);
+    const prevWriter = process.env["OPENINTJ_MEMORY_WRITER"];
+    process.env["OPENINTJ_MEMORY_WRITER"] = "fixture";
+    try {
+      const agent = await assembleAgentAsync({
+        llmProvider: "mock",
+        embedProvider: "mock",
+        dataDir: dir,
+      });
+      const store = agent.memory.store as { canonical?: { memoryEpoch(): Promise<number> } };
+      expect(store.canonical).toBeTruthy();
+      expect(await store.canonical!.memoryEpoch()).toBeGreaterThanOrEqual(0);
+      await agent.run("记住：我喜欢喝绿茶");
+    } finally {
+      if (prevWriter === undefined) delete process.env["OPENINTJ_MEMORY_WRITER"];
+      else process.env["OPENINTJ_MEMORY_WRITER"] = prevWriter;
+    }
+  }, 60_000);
 
   it("governance + memory + execution wired into hooks", async () => {
     const agent = assembleAgent({ llmProvider: "mock" });

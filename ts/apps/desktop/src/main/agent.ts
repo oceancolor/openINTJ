@@ -908,7 +908,7 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
   const webSearchCfg = resolveWebSearchConfig();
   const searchNotConfigured = (): never => {
     throw new Error(
-      "[search_not_configured] 联网搜索未配置：请设置 OPENINTJ_SEARCH_API_KEY（Tavily/Brave）后重启；当前请用已有知识完成任务并说明未查证。",
+      "[search_not_configured] 联网搜索未配置：请在「设置 → 联网搜索」填写 Tavily/Brave API Key，或设置环境变量 OPENINTJ_SEARCH_API_KEY 后重载；当前请用已有知识完成任务并说明未查证。",
     );
   };
   const searchHandler = webSearchCfg ? createWebSearchTool(webSearchCfg) : searchNotConfigured;

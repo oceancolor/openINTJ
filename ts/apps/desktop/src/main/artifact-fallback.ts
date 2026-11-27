@@ -126,3 +126,122 @@ export const resolveMissingArtifact = (
     content: needsBanner ? `${OFFICE_DOWNGRADE_BANNER}\n${body}` : body,
   };
 };
+
+/** P1：宿主兜底时优先选用的原生 Office 工具。 */
+export type OfficeFallbackTool = "create_docx" | "create_pptx" | "create_xlsx";
+
+export type HostArtifactFallback =
+  | {
+      kind: "office";
+      tool: OfficeFallbackTool;
+      path: string;
+      params: Record<string, unknown>;
+    }
+  | { kind: "write_file"; path: string; content: string };
+
+const EXPLICIT_PATH_RE =
+  /(?:^|[\s"'`（(])([A-Za-z0-9_.-]+(?:[\\/][A-Za-z0-9_.-]+)*\.[A-Za-z0-9]{1,12})(?=$|[\s"'`，。）、)])/u;
+
+const ensureOfficeExt = (path: string, ext: ".docx" | ".pptx" | ".xlsx"): string => {
+  const normalized = path.replaceAll("\\", "/");
+  if (normalized.toLowerCase().endsWith(ext)) return normalized;
+  return normalized.replace(/\.[^.\\/]+$/u, ext);
+};
+
+/** 从用户话推断 Office 工具；无明确办公意图则 undefined（走 markdown/svg 兜底）。 */
+export const detectOfficeFallbackTool = (query: string): OfficeFallbackTool | undefined => {
+  if (requestsSlideOrDeck(query) || /\.pptx\b/i.test(query)) return "create_pptx";
+  if (requestsSpreadsheet(query) || /\.xlsx\b/i.test(query)) return "create_xlsx";
+  if (/\.docx\b/i.test(query) || /(?:Word\s*文档|docx)/iu.test(query)) return "create_docx";
+  // 「季度报告」等常见文档交付，且未点名 md/html
+  if (
+    /(?:报告|文档|说明书)/iu.test(query) &&
+    !/\.(md|html|txt|svg|png)\b/i.test(query) &&
+    !requestsImageGeneration(query)
+  ) {
+    return "create_docx";
+  }
+  return undefined;
+};
+
+export const officeFallbackPath = (
+  query: string,
+  taskId: string,
+  tool: OfficeFallbackTool,
+): string => {
+  const ext = tool === "create_pptx" ? ".pptx" : tool === "create_xlsx" ? ".xlsx" : ".docx";
+  const explicit = query.match(EXPLICIT_PATH_RE)?.[1];
+  if (explicit) return ensureOfficeExt(explicit, ext);
+  if (tool === "create_pptx") return `artifacts/${taskId}/slides.pptx`;
+  if (tool === "create_xlsx") return `artifacts/${taskId}/sheet.xlsx`;
+  return `artifacts/${taskId}/report.docx`;
+};
+
+const splitDraftParagraphs = (draft: string): string[] =>
+  draft
+    .split(/\n{2,}|\r?\n/u)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .slice(0, 24);
+
+const buildOfficeParams = (
+  tool: OfficeFallbackTool,
+  path: string,
+  query: string,
+  draft: string,
+): Record<string, unknown> => {
+  const body = draft.trim().length > 0 ? draft.trim() : "（模型未产出正文，已由宿主生成占位。）";
+  const title = coverTitleFromQuery(query);
+  if (tool === "create_pptx") {
+    const paras = splitDraftParagraphs(body);
+    return {
+      path,
+      slides: [
+        {
+          title: title === "封面" ? "演示文稿" : title,
+          bullets: paras.length > 0 ? paras.slice(0, 8) : [body.slice(0, 200)],
+        },
+      ],
+    };
+  }
+  if (tool === "create_xlsx") {
+    const rows = splitDraftParagraphs(body).map((line, i) => [String(i + 1), line]);
+    return {
+      path,
+      sheets: [
+        {
+          name: "Sheet1",
+          rows: rows.length > 0 ? [["#", "内容"], ...rows] : [["内容", body]],
+        },
+      ],
+    };
+  }
+  return {
+    path,
+    title: title === "封面" ? "文档" : title,
+    body: splitDraftParagraphs(body).length > 0 ? splitDraftParagraphs(body) : [body],
+  };
+};
+
+/**
+ * 宿主文件兜底：有 Office 工具时优先 create_* 落原生 OOXML；否则降级 write_file（.md / .svg）。
+ */
+export const resolveHostArtifactFallback = (
+  query: string,
+  taskId: string,
+  draft: string,
+  hasTool: (name: string) => boolean,
+): HostArtifactFallback => {
+  const tool = detectOfficeFallbackTool(query);
+  if (tool && hasTool(tool)) {
+    const path = officeFallbackPath(query, taskId, tool);
+    return {
+      kind: "office",
+      tool,
+      path,
+      params: buildOfficeParams(tool, path, query, draft),
+    };
+  }
+  const artifact = resolveMissingArtifact(query, taskId, draft);
+  return { kind: "write_file", path: artifact.path, content: artifact.content };
+};

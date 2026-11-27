@@ -28,7 +28,7 @@ export const CAPABILITY_HOST_MATRIX: Record<
   office_tools: { cli: "available", server: "available", desktop: "available" },
   dev_tools: { cli: "available", server: "available", desktop: "available" },
   image_generation: { cli: "partial", server: "partial", desktop: "available" },
-  shadow_memory: { cli: "absent", server: "opt_in", desktop: "opt_in" },
+  shadow_memory: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
   mcp_connectors: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
   web_search: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
   workspace_preview: { cli: "absent", server: "absent", desktop: "available" },

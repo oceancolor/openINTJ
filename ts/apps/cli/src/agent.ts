@@ -67,6 +67,7 @@ import {
   type ModelRuntimeStatus,
   resolveLlmClientSync,
   resolveModelRuntime,
+  validateEmbeddingFingerprintForDataDir,
 } from "@openintj/model-runtime";
 import { ControlPlane } from "@openintj/plane-control";
 import {
@@ -93,7 +94,22 @@ import {
   createToolCallGate,
   riskAtLeast,
 } from "@openintj/plane-governance";
-import { ContextEngine, MemoryPlane, fragmentsToRanked } from "@openintj/plane-memory";
+import {
+  ContextEngine,
+  MemoryPlane,
+  type PersistenceMode,
+  type PersistentMemoryStore,
+  ShadowWriterPipeline,
+  buildCanonicalValidationContext,
+  buildScopedRecordSnapshots,
+  createFixtureWriter,
+  createLlmWriter,
+  createPersistentMemoryStore,
+  fragmentsToRanked,
+  hashEvidenceText,
+  type WriterInput,
+  scopeFromContextTags,
+} from "@openintj/plane-memory";
 import { ProfileService } from "@openintj/profile";
 import {
   type Compactor,
@@ -198,8 +214,15 @@ export interface AgentOptions {
   approvalRisks?: ToolRisk[];
   /** RFC-013：自定义审批 broker；缺省用 PendingApprovalBroker（无人决定即拒绝）。 */
   approvalBroker?: ApprovalBroker;
-  /** RFC-013: inject a custom grant store; default in-memory (CLI has no dataDir). */
+  /** RFC-013: inject a custom grant store; default in-memory when no dataDir. */
   grants?: GrantStore;
+  /**
+   * P1-8：持久化数据目录。优先级 opts.dataDir > OPENINTJ_DATA_DIR。
+   * 设置后 assembleAgentAsync 启用 canonical + 影子记忆（opt-in）。
+   */
+  dataDir?: string;
+  /** 显式锁定持久化模式（覆盖 dataDir 推断）。 */
+  persistenceMode?: PersistenceMode;
   /** RFC-014：注入自定义个人档案服务；缺省内存档案。 */
   profile?: ProfileService;
   /** RFC-014：个人档案开关；默认开，env OPENINTJ_PROFILE=0 可关。 */
@@ -290,6 +313,96 @@ export interface AgentRunOptions {
   contextTags?: readonly string[];
 }
 
+type CliMemoryBundle = {
+  store?: PersistentMemoryStore;
+  enqueueShadowTurn?: (userText: string, tags: readonly string[]) => void;
+};
+
+const resolveCliPersistence = (
+  opts: AgentOptions,
+): { mode: PersistenceMode; dataDir?: string } => {
+  const explicitMode = opts.persistenceMode;
+  const dataDir = opts.dataDir ?? process.env["OPENINTJ_DATA_DIR"];
+  if (explicitMode === "memory") return { mode: "memory" };
+  if (explicitMode === "real") {
+    if (!dataDir) {
+      throw new Error("CLI Agent: persistenceMode='real' requires dataDir or OPENINTJ_DATA_DIR");
+    }
+    return { mode: "real", dataDir };
+  }
+  if (dataDir) return { mode: "real", dataDir };
+  return { mode: "memory" };
+};
+
+const buildCliShadowBundle = (
+  persistentStore: PersistentMemoryStore,
+  llm: LlmClient,
+): CliMemoryBundle => {
+  const shadowWriterMode = process.env["OPENINTJ_MEMORY_WRITER"] ?? "fixture";
+  const shadowPolicyVersion = `g5-${shadowWriterMode}-v1`;
+  const shadowPipeline =
+    persistentStore.canonical && shadowWriterMode !== "off"
+      ? new ShadowWriterPipeline({
+          repository: persistentStore.canonical,
+          writer:
+            shadowWriterMode === "llm"
+              ? createLlmWriter({
+                  writerId: "llm:cli",
+                  generate: (prompt) => llm.chat([{ role: "user", content: prompt }]),
+                })
+              : createFixtureWriter(),
+          buildContext: (input, job) =>
+            buildCanonicalValidationContext(persistentStore.canonical!, input, job.scope ?? {}),
+        })
+      : undefined;
+  const enqueueShadowTurn = (userText: string, tags: readonly string[]): void => {
+    if (!shadowPipeline || !persistentStore.canonical) return;
+    void (async () => {
+      try {
+        const commitId = `turn:${hashEvidenceText(`${userText}\n${tags.join(",")}`).slice(0, 24)}`;
+        const scope = scopeFromContextTags(tags);
+        const scopedCurrentRecords = await buildScopedRecordSnapshots(
+          persistentStore.canonical!,
+          scope,
+        );
+        const input: WriterInput = {
+          committedTurnRef: commitId,
+          evidence: [
+            {
+              evidenceId: `ev:${commitId}`,
+              journalId: "cli",
+              commitId,
+              turnId: commitId,
+              contentHash: hashEvidenceText(userText),
+              text: userText,
+            },
+          ],
+          scopedCurrentRecords,
+          allowedKinds: ["fact", "preference"],
+          policyVersion: shadowPolicyVersion,
+          inputHash: hashEvidenceText(userText),
+          memoryEpoch: await persistentStore.canonical!.memoryEpoch(),
+          extractionRevision: 1,
+        };
+        await shadowPipeline.enqueue({
+          key: {
+            sourceJournalId: "cli",
+            sourceCommitId: commitId,
+            consumer: "memory-writer",
+            policyVersion: shadowPolicyVersion,
+            extractionRevision: 1,
+          },
+          input,
+          scope,
+        });
+      } catch (error) {
+        console.warn("[OpenINTJ cli] shadow writer enqueue failed; continuing", error);
+      }
+    })();
+  };
+  return { store: persistentStore, enqueueShadowTurn };
+};
+
 const buildAgentCore = (
   opts: AgentOptions,
   llm: LlmClient,
@@ -297,6 +410,7 @@ const buildAgentCore = (
   embedder?: EmbeddingProvider,
   modelRuntime?: ModelRuntime,
   hooksInput?: HookBus,
+  memoryBundle?: CliMemoryBundle,
 ): Omit<
   AssembledAgent,
   | "run"
@@ -329,6 +443,7 @@ const buildAgentCore = (
   subagentsEnabled: boolean;
   subagentMaxRisk: ToolRisk;
   workspaceRoot: string;
+  enqueueShadowTurn?: (userText: string, tags: readonly string[]) => void;
 } => {
   const hooks = hooksInput ?? new HookBus();
   attachProductTraitSignals(hooks);
@@ -344,7 +459,14 @@ const buildAgentCore = (
       ...(opts.grants ? { grants: opts.grants } : {}),
     },
   });
-  const memory = new MemoryPlane({ hooks, ...(embedder ? { embedder } : {}) });
+  const memory = new MemoryPlane({
+    hooks,
+    ...(memoryBundle?.store
+      ? { store: memoryBundle.store }
+      : embedder
+        ? { embedder }
+        : {}),
+  });
   const control = new ControlPlane();
   const hybridIndex = new MemoryHybridIndex();
   hybridIndex.seed(memory.store.all);
@@ -665,6 +787,9 @@ const buildAgentCore = (
     },
     productBehaviorEnabled,
     inputStructuringConfig,
+    ...(memoryBundle?.enqueueShadowTurn
+      ? { enqueueShadowTurn: memoryBundle.enqueueShadowTurn }
+      : {}),
     ...(modelRuntime
       ? {
           modelRuntime: modelRuntime.status,
@@ -965,6 +1090,8 @@ const attachRun = (core: ReturnType<typeof buildAgentCore>): AssembledAgent => {
       const labelTags = cls ? [cls.label] : [];
       await core.memory.recordUserInputAsync(query, labelTags);
       await core.memory.recordAssistantOutputAsync(result.finalAnswer, labelTags);
+      // P1-8：影子记忆（仅 real+canonical 装配时有 enqueueShadowTurn）
+      core.enqueueShadowTurn?.(query, [...labelTags, ...(runOpts.contextTags ?? [])]);
       if (core.classifier && cls) {
         await core.classifier.reinforce(executionQuery, cls.label, {
           signal: outcomeSignal(result.status),
@@ -1142,6 +1269,7 @@ export const assembleAgentAsync = async (opts: AgentOptions = {}): Promise<Assem
   const provider = opts.llmProvider ?? "auto";
   if (opts.syncLlm) {
     const resolved = resolveLlmClientSync({ provider });
+    // syncLlm 路径保持内存库（单测快捷）；影子记忆需完整 runtime + dataDir。
     return attachRun(buildAgentCore(opts, resolved.client, resolved.status.provider));
   }
   const hooks = new HookBus();
@@ -1150,6 +1278,31 @@ export const assembleAgentAsync = async (opts: AgentOptions = {}): Promise<Assem
     ...(opts.embedProvider ? { embedProvider: opts.embedProvider } : {}),
     hooks,
   });
+  const persistence = resolveCliPersistence(opts);
+  let memoryBundle: CliMemoryBundle | undefined;
+  if (persistence.mode === "real" && persistence.dataDir) {
+    const embeddingDim = runtime.embed.dimension;
+    await validateEmbeddingFingerprintForDataDir(
+      persistence.dataDir,
+      runtime.embeddingFingerprint,
+      undefined,
+      { hooks },
+    );
+    const persistentStore = await createPersistentMemoryStore({
+      dataDir: persistence.dataDir,
+      mode: "real",
+      embeddingDim,
+      embedder: runtime.embed.embedder,
+      storeConfig: { embeddingDim },
+      hooks,
+      useCanonical: true,
+      embeddingSpaceInfo: {
+        provider: runtime.embeddingFingerprint.provider,
+        model: runtime.embeddingFingerprint.model,
+      },
+    });
+    memoryBundle = buildCliShadowBundle(persistentStore, runtime.llm.client);
+  }
   const core = buildAgentCore(
     opts,
     runtime.llm.client,
@@ -1157,6 +1310,7 @@ export const assembleAgentAsync = async (opts: AgentOptions = {}): Promise<Assem
     runtime.embed.embedder,
     runtime,
     hooks,
+    memoryBundle,
   );
   return attachRun(core);
 };

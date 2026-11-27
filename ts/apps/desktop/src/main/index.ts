@@ -21,11 +21,12 @@ import {
   MODEL_DEFAULTS_VERSION,
   type ModelProvider,
   type OllamaCheckResponse,
+  SEARCH_CREDENTIAL_ID,
   TITLE_BAR_HEIGHT,
 } from "../shared/ipc-protocol.js";
 import { type DesktopAgent, assembleDesktopAgent } from "./agent.js";
 import { type ConfigService, createConfigService } from "./config-store.js";
-import { createCredentialStore } from "./credential-store.js";
+import { type CredentialStore, createCredentialStore } from "./credential-store.js";
 import { type IpcDeps, type IpcRegistration, registerIpcHandlers } from "./ipc-handlers.js";
 import { createModelRegistry } from "./model-registry.js";
 import {
@@ -99,6 +100,18 @@ const applySavedLlmEnv = (savedConfig: AppConfig): void => {
   ) {
     process.env["EMBED_PROVIDER"] = savedConfig.embedProvider;
   }
+};
+
+/** 把设置页里的搜索 provider / CredentialStore Key 投影到 env，供 resolveWebSearchConfig 消费。 */
+const applySavedSearchEnv = (
+  savedConfig: AppConfig,
+  credentials?: { get(id: string): string | undefined },
+): void => {
+  if (savedConfig.searchProvider) {
+    process.env["OPENINTJ_SEARCH_PROVIDER"] = savedConfig.searchProvider;
+  }
+  const key = credentials?.get(SEARCH_CREDENTIAL_ID)?.trim();
+  if (key) process.env["OPENINTJ_SEARCH_API_KEY"] = key;
 };
 
 /**
@@ -219,9 +232,10 @@ const isEmbeddingFingerprintBlock = (error: unknown): boolean => {
 
 const assembleFromSavedConfig = async (
   savedConfig: AppConfig,
-  extras: { persistMemory?: boolean } = {},
+  extras: { persistMemory?: boolean; credentials?: CredentialStore } = {},
 ): Promise<DesktopAgent> => {
   applySavedLlmEnv(savedConfig);
+  applySavedSearchEnv(savedConfig, extras.credentials);
   const { dataDir, workspaceDir } = resolveDesktopPaths(savedConfig);
   const llmProvider =
     (process.env["LLM_PROVIDER"] as ModelProvider | undefined) ??
@@ -274,17 +288,21 @@ const assembleFromSavedConfig = async (
 /** 本机 Ollama 未开时不要让窗口起不来。不改磁盘配置；指纹冲突则本轮改内存库。 */
 const assembleFromSavedConfigWithFallback = async (
   savedConfig: AppConfig,
+  credentials?: CredentialStore,
 ): Promise<DesktopAgent> => {
   const withAutoEmbed = (persistMemory: boolean): Promise<DesktopAgent> => {
     delete process.env["EMBED_PROVIDER"];
     delete process.env["EMBEDDING_PROVIDER"];
     return assembleFromSavedConfig(
       { ...savedConfig, embedProvider: "auto" },
-      persistMemory ? { persistMemory: true } : {},
+      {
+        ...(persistMemory ? { persistMemory: true } : {}),
+        ...(credentials ? { credentials } : {}),
+      },
     );
   };
   try {
-    return await assembleFromSavedConfig(savedConfig);
+    return await assembleFromSavedConfig(savedConfig, credentials ? { credentials } : {});
   } catch (error) {
     if (isOllamaEmbedUnavailable(error)) {
       console.warn(
@@ -500,7 +518,7 @@ void app
       );
     }
 
-    agent = await assembleFromSavedConfigWithFallback(savedConfig);
+    agent = await assembleFromSavedConfigWithFallback(savedConfig, credentials);
     console.log(
       `[OpenINTJ desktop] persistence=${agent.persistenceInfo.mode} dataDir=${agent.persistenceInfo.dataDir ?? "<in-memory>"}`,
     );
@@ -540,7 +558,7 @@ void app
       }
       let next: DesktopAgent;
       try {
-        next = await assembleFromSavedConfigWithFallback(config.get());
+        next = await assembleFromSavedConfigWithFallback(config.get(), credentials);
       } catch (error) {
         // 重装失败绝不能把全应用 IPC 留在注销状态（曾导致选目录、
         // 状态、聊天全部无反应）：用旧 agent 重新注册，错误向上抛，

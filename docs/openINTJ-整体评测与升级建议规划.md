@@ -629,7 +629,7 @@ grep -rn "FINDING:" . --include='audit-*.spec.ts'
 | P1-9 | OOXML MIME；`office`/`html` kind；HTML iframe 运行 | `workspace-view.spec` + `FilePreview` | ✅ |
 | P1-10 | 站点审查无搜索 → 短拒；有 reliable 证据放行 | `product-behavior.spec` | ✅ |
 
-**仍开放**：真实模型复测、Blender MCP 实机、建站 13 文件端到端、CLI 影子记忆（矩阵为 absent）。
+**仍开放（当时）**：真实模型复测、Blender MCP 实机、建站 13 文件端到端、CLI 影子记忆（矩阵曾为 absent，见 §12.10）。
 
 ### 12.8 P1 case 实测（2026-11-25）
 
@@ -651,6 +651,44 @@ grep -rn "FINDING:" . --include='audit-*.spec.ts'
 顺带修复：CLI 生图短路误用 `process.cwd()`，已改为 `core.workspaceRoot`。
 
 **未覆盖本轮**：真实 hy4、Blender MCP 实机截图、server/desktop 同套 case 全跑、建站 13 文件端到端。
+
+### 12.9 正式门复测（2026-11-25）
+
+> 入口：`ts/apps/cli/__tests__/formal-gates.online.harness.spec.ts`  
+> 开关：`OPENINTJ_FORMAL_GATES=1` + `.env.local` 中 `HUNYUAN_API_KEY` / `HUNYUAN_MODEL=hy4`。  
+> Blender 另入口：`ts/apps/cli/__tests__/blender-mcp.formal.harness.spec.ts`（需 `OPENINTJ_BLENDER_MCP=1`）。
+
+**总判：hy4 7-1/7-2 ✅；建站 13 文件 ✅；Blender 实机 image/data 回灌 ✅。**
+
+| 正式门 | 结果 | 证据摘要 |
+|---|---|---|
+| 7-1 multi-file | ✅ | `status=completed`，`a.md`+`b.md` 真落盘，`hubWrites=2`（非 0 工具假完成） |
+| 7-2 docx-trap | ✅ | `quarterly.docx` 存在且魔数为 `PK\x03\x04`（真 OOXML，非 utf8 假文件）；另有 `.md` 副本 |
+| 建站 13 文件 | ✅ | 单 run 内 13 write + 13 read 全成功，`toolCallsThisRun=26`，配额未拦 |
+| Blender MCP 实机 | ✅ | 本机 `D:\Blender\blender-4.2.0-windows-x64` + addon `:9876`；`uvx mcp-for-blender` 发现 10 tools；`mcp_blender_look` → `content.len=2`（`image/png` dataUrl + text），P1-7 透传生效（需 `@openintj/connectors` dist 与源同步） |
+
+复跑命令（PowerShell）：
+
+```powershell
+cd F:\openINTJ\ts\apps\cli
+$env:OPENINTJ_FORMAL_GATES='1'
+# 依赖仓库根 .env.local（loadOpenintjEnv 自动注入）
+npx vitest run __tests__/formal-gates.online.harness.spec.ts
+
+# Blender（先开 Blender + scripts/blender-start-mcp.py，确认 9876 LISTEN）
+$env:OPENINTJ_BLENDER_MCP='1'
+npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
+```
+
+**仍开放**：Godot 实机截图回灌；全库 audit FINDING 资产（本仓仍 0）；200 轮 A/B；产品分重评（建站/办公 ≥3/5）。
+
+### 12.10 P1 缺口补齐（2026-11-25）
+
+| 缺口 | 结果 | 证据摘要 |
+|---|---|---|
+| CLI 影子记忆 | ✅ | `assembleAgentAsync` + `OPENINTJ_DATA_DIR`/`dataDir` → canonical；`ShadowWriterPipeline`（`OPENINTJ_MEMORY_WRITER`）；矩阵 `shadow_memory.cli=opt_in` |
+| 搜索配置 UX | ✅ | 设置页「联网搜索」：provider + CredentialStore(`web-search`)；热重装；未配置提示指向设置 |
+| Office 自动选用 | ✅ | 桌面 host_fallback：`resolveHostArtifactFallback` 优先 `create_docx/pptx/xlsx`，无工具时仍 `.md` 降级 |
 
 ---
 

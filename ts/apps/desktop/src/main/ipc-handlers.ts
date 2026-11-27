@@ -23,6 +23,7 @@ import {
   DormantProposalDecisionSchema,
   GrantCreateRequestSchema,
   IPC,
+  SEARCH_CREDENTIAL_ID,
   IdentityAssertRequestSchema,
   IdentityConfirmRequestSchema,
   IdentityResolveRequestSchema,
@@ -55,7 +56,7 @@ import {
   requestsArtifactPreview,
 } from "../shared/workspace-view.js";
 import type { DesktopAgent } from "./agent.js";
-import { requestsFileArtifact, resolveMissingArtifact } from "./artifact-fallback.js";
+import { requestsFileArtifact, resolveHostArtifactFallback } from "./artifact-fallback.js";
 import { serializePlanForClient } from "./explicit-plan.js";
 import type { ConfigService } from "./config-store.js";
 import type { CredentialStore } from "./credential-store.js";
@@ -331,6 +332,11 @@ export const registerIpcHandlers = (
     if (!deps.credentials) return { ok: false, error: "credential_store_unavailable" };
     deps.credentials.set(parsed.data.profileId, parsed.data.apiKey);
     deps.modelRegistry?.clear(parsed.data.profileId);
+    // 搜索 Key 变更需热重装 agent，使 resolveWebSearchConfig 立即生效。
+    if (parsed.data.profileId === SEARCH_CREDENTIAL_ID && deps.reloadAgent) {
+      abortAllChats(new Error("search_credential_reloading"));
+      await deps.reloadAgent();
+    }
     return { ok: true };
   });
 
@@ -339,6 +345,10 @@ export const registerIpcHandlers = (
     if (!deps.credentials) return { ok: false, error: "credential_store_unavailable" };
     const deleted = deps.credentials.delete(profileId);
     deps.modelRegistry?.clear(profileId);
+    if (profileId === SEARCH_CREDENTIAL_ID && deleted && deps.reloadAgent) {
+      abortAllChats(new Error("search_credential_reloading"));
+      await deps.reloadAgent();
+    }
     return { ok: true, deleted };
   });
 
@@ -835,20 +845,30 @@ export const registerIpcHandlers = (
         !result.metrics?.imageGenerationFallback
       ) {
         const draft = draftForHostFallback();
-        const artifact = resolveMissingArtifact(parsed.data.query, selected.task.id, draft);
+        // P1：有 Office 工具时优先 create_docx/pptx/xlsx；否则降级 write_file（.md/.svg）。
+        const artifact = resolveHostArtifactFallback(
+          parsed.data.query,
+          selected.task.id,
+          draft,
+          (name) => agent.toolHub.has(name),
+        );
         // RFC-021 F03 (T06): host fallback goes through the governed tool
         // facade with an explicit origin — never a silent direct write.
-        const writeResult = await agent.toolHub.call(
-          "write_file",
-          { path: artifact.path, content: artifact.content },
-          {
-            origin: "host_fallback",
-            ...(journalCtx
-              ? { runId: `run:${journalCtx.conversationId}:${journalCtx.turnId}` }
-              : {}),
-            signal: controller.signal,
-          },
-        );
+        const callOpts = {
+          origin: "host_fallback" as const,
+          ...(journalCtx
+            ? { runId: `run:${journalCtx.conversationId}:${journalCtx.turnId}` }
+            : {}),
+          signal: controller.signal,
+        };
+        const writeResult =
+          artifact.kind === "office"
+            ? await agent.toolHub.call(artifact.tool, artifact.params, callOpts)
+            : await agent.toolHub.call(
+                "write_file",
+                { path: artifact.path, content: artifact.content },
+                callOpts,
+              );
         finalAnswer =
           writeResult.businessStatus !== "failure" && writeResult.success
             ? `${draft}\n\n已写入工作区：\`${artifact.path}\``
@@ -1138,7 +1158,18 @@ export const registerIpcHandlers = (
   });
 
   // ---------- 应用配置面 ----------
-  handle(IPC.CONFIG_GET, async () => (deps.config ? deps.config.get() : {}));
+  handle(IPC.CONFIG_GET, async () => {
+    const cfg = deps.config ? deps.config.get() : {};
+    const envConfigured = Boolean(
+      process.env["OPENINTJ_SEARCH_API_KEY"]?.trim() ||
+        process.env["TAVILY_API_KEY"]?.trim() ||
+        process.env["BRAVE_API_KEY"]?.trim(),
+    );
+    return {
+      ...cfg,
+      hasSearchCredential: deps.credentials?.has(SEARCH_CREDENTIAL_ID) === true || envConfigured,
+    };
+  });
 
   handle(IPC.CONFIG_UPDATE, async (_evt, raw: unknown) => {
     const parsed = AppConfigPatchSchema.safeParse(raw ?? {});

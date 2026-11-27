@@ -38,4 +38,10 @@ describe("P1-8 capability × host matrix", () => {
     expect(capabilityStatus("workspace_preview", "cli")).toBe("absent");
     expect(capabilityStatus("workspace_preview", "server")).toBe("absent");
   });
+
+  it("shadow_memory is opt_in on all three hosts", () => {
+    expect(capabilityStatus("shadow_memory", "cli")).toBe("opt_in");
+    expect(capabilityStatus("shadow_memory", "server")).toBe("opt_in");
+    expect(capabilityStatus("shadow_memory", "desktop")).toBe("opt_in");
+  });
 });
