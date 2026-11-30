@@ -16,7 +16,26 @@
 - **I1 Desktop（2026-11-30）**：`pnpm --filter @openintj/desktop dev` ✅；hy4 live ✅；对话写 `E:\forINTJwork\i1-smoke.md`（内容 `I1 desktop smoke ok`）✅；工作区树出现该文件 ✅。Electron `WDA_EXCLUDEFROMCAPTURE` 导致截图像素点选不稳（预览点选半自动）。
 - **CI 续修（9e69ae6）**：parity ✅；Desktop E2E build 顺序 ✅。续修中：xvfb PATH、`hasSearchCredential` 断言、Windows `F:\workspace` → tmp。
 - **I2 办公产物（2026-11-30）**：`create_docx`/`create_pptx` → `E:\forINTJwork\i2-smoke.docx/.pptx`，魔数 `50 4B 03 04` + `[Content_Types].xml`；本机 Word/PowerPoint 已打开。
-- **下一优先**：推送 CI 续修 → I3（生图/视频/3D）。
+- **I3 生图/视频/3D（2026-11-30）**：CLI 意图短路 ✅ — `artifacts/i3-sc/cover.png`、`artifacts/i3-video/video.mp4`、`artifacts/i3-3d/model.zip`；mock 无能力 → skip 文案（不造假文件）✅；live-media-smoke video+3d ✅。
+- **I4 记忆人审（严标重跑 2026-11-30）**：
+  - **初跑（偏低）**：仅 vitest/fixture 影子路径，未走用户 CLI 命令面。
+  - **严标 ✅**：`cli/scripts/i4-strict-cli.mjs` + `OPENINTJ_DATA_DIR=%TEMP%\openintj-i4-strict`；CLI `memory *` 命令面；报告 `%TEMP%\openintj-i4-strict\i4-strict-report.json`（candidates→approve/reject 闭环）。
+- **I5 常驻+鉴权（严标重跑 2026-11-30）**：
+  - **初跑（偏低）**：进程内 `startServer` @18788，非用户 `openintj serve`。
+  - **严标 ✅**：`pnpm --filter @openintj/cli start -- serve` @127.0.0.1:18789；`%TEMP%\i5-strict-report.json` — healthz 200；api/inbound 无 token/错 token=401，Bearer=200。
+- **I6 治理审批（严标重跑 2026-11-30）**：
+  - **初跑（幻觉档）**：仅 `i6-approval-smoke.spec.ts`（vitest 装配 agent，**未拉起 Electron 窗口**）。用户质疑成立。
+  - **严标 ✅**：Playwright `_electron.launch` 真启 Desktop；`OPENINTJ_E2E_APPROVAL_SMOKE=1` 脚本化 write_file → ApprovalBanner「批准并授权」→ `grant-a.md`/`grant-b.md` 落盘。证据：`E:\forINTJwork\i6-strict\playwright-evidence\`（01–05 截图 + `report.json`，`bannerSeen`/`grantClicked` true）。跑法：`$env:OPENINTJ_PLAYWRIGHT=1; pnpm --filter @openintj/desktop run e2e:run -- e2e/tests/i6-approval.spec.ts`（需先 build）。
+- **I7 TaskPool+动态拆图（严标 2026-11-30）**：
+  - **Layer A（产品 CLI）**：`openintj chat --task-pool --provider mock` → `[taskpool] requested=true active=true reason=ready`；planning 走模板 DAG（mock 无 JSON 计划属预期）。
+  - **Layer B（同装配 + 脚本化规划 LLM）**：`OPENINTJ_DYNAMIC_PLAN=1` → `metrics.dynamicPlanLlm=1`；`taskpool.run.submit=1`、`task.start/complete=3`。证据：`E:\forINTJwork\i7-strict\i7-strict-report.json`；脚本 `ts/apps/cli/scripts/i7-strict-taskpool.mjs`。
+- **I8 腾讯文档/MCP（严标 2026-11-30）**：
+  - **本机无凭证** → 按剧本跑 **fail-closed**（非 live 成功）。
+  - CLI `status`：无 `tencent_docs_*` / MCP 工具；`connectorsFromEnv=[]`；缺 session 时 connector `ok=false`、tools=[]；不完整三元组拒载。
+  - 契约单测 `tencent-docs-live.spec.ts` 9/9 ✅（mock OpenAPI/OAuth）。
+  - **liveGate=`blocked_pending_credentials`**（需 `OPENINTJ_TENCENT_DOCS_{TOKEN,CLIENT_ID,OPEN_ID}` 或凭据环 / `OPENINTJ_MCP_SERVERS`）。
+  - 证据：`E:\forINTJwork\i8-strict\i8-strict-report.json`；脚本 `ts/apps/cli/scripts/i8-strict-connectors.mjs`。
+- **下一优先**：提交联调期间未入库改动（CI/E2E/严标脚本）；或 CI 全绿 / 产品切口锁定。
 - **P2 最小收口已完成**（§12.15–12.16）。权威排期仍以 §9.6 为准。
 
 ---

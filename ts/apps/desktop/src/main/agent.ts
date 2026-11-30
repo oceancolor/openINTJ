@@ -680,7 +680,9 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
   });
   const rawLlm = runtime.llm.client;
   const rateLimit = resolveRateLimit(opts);
-  const llm: LlmClient = rateLimit ? new RateLimitedLlmClient(rawLlm, rateLimit) : rawLlm;
+  const { maybeWrapE2eApprovalLlm } = await import("./e2e-approval-llm.js");
+  const rateLimited: LlmClient = rateLimit ? new RateLimitedLlmClient(rawLlm, rateLimit) : rawLlm;
+  const llm: LlmClient = maybeWrapE2eApprovalLlm(rateLimited);
   const persistence = resolvePersistence(opts);
   const embeddingDim = runtime.embed.dimension;
   // RFC-014 profile 断言账本（G5.5 起需在 dormant 之前构造：dormant 内化
@@ -1350,6 +1352,8 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
       return { applied: skillLearning.recordFeedbackForSelection(selectionId, sentiment) };
     },
     async run(query: string, runOpts: DesktopRunOptions = {}) {
+      const { forceE2eApprovalLlm } = await import("./e2e-approval-llm.js");
+      runOpts = forceE2eApprovalLlm(runOpts);
       governance.beginRun();
       const conversationId = runOpts.journal?.conversationId ?? "desktop";
       const sink = runOpts.journal?.sink;
