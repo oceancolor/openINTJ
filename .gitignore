@@ -40,3 +40,7 @@ docs/_p0-acceptance-run.json
 ts/apps/cli/_blender-look-*.json
 ts/apps/cli/artifacts/
 
+
+scripts/_godot-mcp-probe/
+scripts/godot-formal-project/.mcp.json
+
