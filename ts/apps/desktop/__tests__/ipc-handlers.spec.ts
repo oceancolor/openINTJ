@@ -166,7 +166,7 @@ describe("IPC handler registration", () => {
     const handlers: Handlers = new Map();
     const workbench = createWorkbenchStore({
       dbPath: ":memory:",
-      defaultWorkspaceRoot: "F:\\workspace",
+      defaultWorkspaceRoot: mkdtempSync(join(tmpdir(), "ointj-ws-")),
     });
     const conversation = workbench.bootstrap().conversations[0]!;
     workbench.updateConversation(conversation.id, { modelProfileId: "glm-5.2" });
@@ -227,7 +227,7 @@ describe("IPC handler registration", () => {
     const handlers: Handlers = new Map();
     const workbench = createWorkbenchStore({
       dbPath: ":memory:",
-      defaultWorkspaceRoot: "F:\\workspace",
+      defaultWorkspaceRoot: mkdtempSync(join(tmpdir(), "ointj-ws-")),
     });
     const conversation = workbench.bootstrap().conversations[0]!;
     workbench.appendMessage({
@@ -254,7 +254,7 @@ describe("IPC handler registration", () => {
     const handlers: Handlers = new Map();
     const workbench = createWorkbenchStore({
       dbPath: ":memory:",
-      defaultWorkspaceRoot: "F:\\workspace",
+      defaultWorkspaceRoot: mkdtempSync(join(tmpdir(), "ointj-ws-")),
     });
     const conversation = workbench.bootstrap().conversations[0]!;
     workbench.appendMessage({
@@ -317,7 +317,7 @@ describe("IPC handler registration", () => {
     const handlers: Handlers = new Map();
     const workbench = createWorkbenchStore({
       dbPath: ":memory:",
-      defaultWorkspaceRoot: "F:\\workspace",
+      defaultWorkspaceRoot: mkdtempSync(join(tmpdir(), "ointj-ws-")),
     });
     const conversation = workbench.bootstrap().conversations[0]!;
     const selectedClient = {
@@ -1363,7 +1363,8 @@ describe("IPC handler registration", () => {
     registerIpcHandlers(agent, undefined, makeFakeIpc(handlers), { config });
 
     const before = (await handlers.get(IPC.CONFIG_GET)?.({}, undefined)) as Record<string, unknown>;
-    expect(before).toEqual({});
+    // hasSearchCredential 是 runtime 投影字段，即使无磁盘配置也会返回 false。
+    expect(before).toEqual({ hasSearchCredential: false });
 
     const updated = (await handlers.get(IPC.CONFIG_UPDATE)?.(
       {},
