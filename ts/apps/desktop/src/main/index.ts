@@ -677,8 +677,15 @@ void app
   .catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[OpenINTJ desktop] startup failed:", error);
-    dialog.showErrorBox("OpenINTJ 启动失败", message);
-    app.quit();
+    // Modal dialogs block forever under headless xvfb / Playwright (no operator).
+    const headless =
+      process.env["CI"] === "true" ||
+      process.env["OPENINTJ_PLAYWRIGHT"] === "1" ||
+      process.env["OPENINTJ_E2E_APPROVAL_SMOKE"] === "1";
+    if (!headless) {
+      dialog.showErrorBox("OpenINTJ 启动失败", message);
+    }
+    app.exit(1);
   });
 
 app.on("window-all-closed", () => {

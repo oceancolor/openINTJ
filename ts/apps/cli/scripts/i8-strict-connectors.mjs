@@ -33,11 +33,15 @@ delete process.env.OPENINTJ_DATA_DIR;
 
 const run = (args) =>
   new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--import", "tsx", join(here, "../src/index.ts"), ...args], {
-      env: { ...process.env },
-      cwd: join(here, ".."),
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawn(
+      process.execPath,
+      ["--import", "tsx", join(here, "../src/index.ts"), ...args],
+      {
+        env: { ...process.env },
+        cwd: join(here, ".."),
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d) => {
@@ -51,11 +55,9 @@ const run = (args) =>
   });
 
 const main = async () => {
-  const {
-    resolveTencentDocsSession,
-    createTencentDocsConnector,
-    connectorsFromEnv,
-  } = await import("@openintj/connectors");
+  const { resolveTencentDocsSession, createTencentDocsConnector, connectorsFromEnv } = await import(
+    "@openintj/connectors"
+  );
 
   const noSession = resolveTencentDocsSession({}) === undefined;
   const incomplete = resolveTencentDocsSession({
@@ -104,7 +106,9 @@ const main = async () => {
       stderr += d.toString();
     });
     child.on("error", reject);
-    child.on("close", (code) => resolve({ code, stdout: stdout.slice(-800), stderr: stderr.slice(-400) }));
+    child.on("close", (code) =>
+      resolve({ code, stdout: stdout.slice(-800), stderr: stderr.slice(-400) }),
+    );
   });
 
   const credPresent = {

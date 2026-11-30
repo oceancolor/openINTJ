@@ -7,8 +7,7 @@
  */
 import type { ChatMessage, ChatOptions, LlmClient, LlmStatus } from "@openintj/core";
 
-export const isE2eApprovalSmoke = (): boolean =>
-  process.env["OPENINTJ_E2E_APPROVAL_SMOKE"] === "1";
+export const isE2eApprovalSmoke = (): boolean => process.env["OPENINTJ_E2E_APPROVAL_SMOKE"] === "1";
 
 const isReactLoop = (messages: ChatMessage[]): boolean => {
   const blob = messages.map((m) => m.content ?? "").join("\n");

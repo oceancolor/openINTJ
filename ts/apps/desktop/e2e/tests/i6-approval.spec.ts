@@ -4,11 +4,20 @@
  *   $env:OPENINTJ_PLAYWRIGHT="1"
  *   pnpm --filter @openintj/desktop run e2e:run -- e2e/tests/i6-approval.spec.ts
  */
-import { mkdirSync, writeFileSync, existsSync, readFileSync, unlinkSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "../fixtures.js";
 
-const artifactRoot = "E:\\forINTJwork\\i6-strict";
+const artifactRoot =
+  process.env["OPENINTJ_I6_DIR"]?.trim() || mkdtempSync(join(tmpdir(), "openintj-i6-"));
 const evidenceDir = join(artifactRoot, "playwright-evidence");
 const workspace = join(artifactRoot, "workspace");
 const dataDir = join(artifactRoot, "data");
@@ -21,10 +30,11 @@ test.use({
     OPENINTJ_LLM_PROVIDER: "mock",
     LLM_PROVIDER: "mock",
     OPENINTJ_EMBEDDING_PROVIDER: "mock",
+    EMBEDDING_PROVIDER: "mock",
+    EMBED_PROVIDER: "mock",
     // Skip prelude LLM consumption; keep RFC-013 approval on.
     OPENINTJ_PRODUCT_BEHAVIOR: "0",
     OPENINTJ_CLASSIFIER: "0",
-    // Real workspace writes (do not inherit fixture no-persist for memory only — ok either way)
     OPENINTJ_DESKTOP_NO_PERSIST: "1",
   },
 });

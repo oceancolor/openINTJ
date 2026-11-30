@@ -26,10 +26,10 @@ export default defineConfig({
   forbidOnly: !!process.env["CI"],
   retries: process.env["CI"] ? 1 : 0,
   reporter: process.env["CI"] ? [["github"], ["list"]] : "list",
-  // 整体超时给得宽：Electron 冷启动 + LanceDB skip 之外的小启动
-  timeout: 60_000,
+  // 整体超时给得宽：Electron 冷启动 + assemble + firstWindow
+  timeout: 120_000,
   expect: {
-    timeout: 10_000,
+    timeout: 15_000,
   },
   use: {
     trace: "retain-on-failure",

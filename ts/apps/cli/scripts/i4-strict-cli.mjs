@@ -3,14 +3,15 @@
  * openintj chat (fixture shadow) → memory candidates → approve/reject → memory status
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cliEntry = join(here, "../dist/index.js");
-const dataDir = process.env.OPENINTJ_DATA_DIR?.trim() || mkdtempSync(join(tmpdir(), "openintj-i4-strict-"));
+const dataDir =
+  process.env.OPENINTJ_DATA_DIR?.trim() || mkdtempSync(join(tmpdir(), "openintj-i4-strict-"));
 const reportPath = join(dataDir, "i4-strict-report.json");
 
 const runCli = (args, envExtra = {}) =>
@@ -69,21 +70,33 @@ const main = async () => {
     } catch {
       candidatesPayload = { total: 0, candidates: [], raw: listed.stdout, stderr: listed.stderr };
     }
-    if ((candidatesPayload.candidates ?? []).filter((c) => c.status === "shadow_only").length >= 2) {
+    if (
+      (candidatesPayload.candidates ?? []).filter((c) => c.status === "shadow_only").length >= 2
+    ) {
       break;
     }
     await sleep(250);
   }
 
-  const shadowOnly = (candidatesPayload?.candidates ?? []).filter((c) => c.status === "shadow_only");
+  const shadowOnly = (candidatesPayload?.candidates ?? []).filter(
+    (c) => c.status === "shadow_only",
+  );
   if (shadowOnly.length < 2) {
     const report = {
       ok: false,
       stage: "candidates",
       dataDir,
       status0: { code: status0.code, stdout: status0.stdout, stderr: status0.stderr },
-      chat1: { code: chat1.code, stdout: chat1.stdout.slice(0, 200), stderr: chat1.stderr.slice(0, 400) },
-      chat2: { code: chat2.code, stdout: chat2.stdout.slice(0, 200), stderr: chat2.stderr.slice(0, 400) },
+      chat1: {
+        code: chat1.code,
+        stdout: chat1.stdout.slice(0, 200),
+        stderr: chat1.stderr.slice(0, 400),
+      },
+      chat2: {
+        code: chat2.code,
+        stdout: chat2.stdout.slice(0, 200),
+        stderr: chat2.stderr.slice(0, 400),
+      },
       candidatesPayload,
     };
     writeFileSync(reportPath, JSON.stringify(report, null, 2));
