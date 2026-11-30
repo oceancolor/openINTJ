@@ -5,6 +5,8 @@ import {
   ErrorCode,
   type LlmClient,
   type LlmStatus,
+  type MediaGenerationOptions,
+  type MediaGenerationResult,
   type ToolHandler,
   matchesContextOverflowText,
 } from "@openintj/core";
@@ -18,12 +20,14 @@ import {
   resolveHunyuanTimeoutMs,
 } from "./extract.js";
 import { type HunyuanImageResult, generateHunyuanImage } from "./image.js";
+import { generateHunyuan3D } from "./three-d.js";
 import {
   type HunyuanConfig,
   HunyuanConfigSchema,
   loadHunyuanConfigFromEnv,
   migrateHunyuanConfig,
 } from "./types.js";
+import { generateHunyuanVideo } from "./video.js";
 
 interface OpenAIChatRequestMessage {
   role: ChatMessage["role"];
@@ -148,6 +152,45 @@ export class HunyuanClient implements LlmClient {
       prompt,
       ...(opts.size ? { size: opts.size } : {}),
       ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+  }
+
+  /** P3-6: TokenHub hy-video async generate + poll. */
+  async generateVideo(
+    prompt: string,
+    opts: MediaGenerationOptions = {},
+  ): Promise<MediaGenerationResult> {
+    this.assertAvailable();
+    return generateHunyuanVideo({
+      apiKey: this.config.apiKey,
+      baseUrl: this.config.baseUrl,
+      prompt,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      ...(opts.pollIntervalMs ? { pollIntervalMs: opts.pollIntervalMs } : {}),
+      ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
+      ...(opts.size ? { aspectRatio: opts.size } : {}),
+      ...(process.env["HUNYUAN_VIDEO_MODEL"]?.trim()
+        ? { model: process.env["HUNYUAN_VIDEO_MODEL"].trim() }
+        : {}),
+    });
+  }
+
+  /** P3-6: TokenHub hy-3d async generate + poll. */
+  async generate3D(
+    prompt: string,
+    opts: MediaGenerationOptions = {},
+  ): Promise<MediaGenerationResult> {
+    this.assertAvailable();
+    return generateHunyuan3D({
+      apiKey: this.config.apiKey,
+      baseUrl: this.config.baseUrl,
+      prompt,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      ...(opts.pollIntervalMs ? { pollIntervalMs: opts.pollIntervalMs } : {}),
+      ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
+      ...(process.env["HUNYUAN_3D_MODEL"]?.trim()
+        ? { model: process.env["HUNYUAN_3D_MODEL"].trim() }
+        : {}),
     });
   }
 

@@ -5,17 +5,39 @@ import {
   ErrorCode,
   type LlmClient,
   type LlmStatus,
+  type MediaGenerationOptions,
+  type MediaGenerationResult,
 } from "@openintj/core";
 
 /**
  * 包装真实 LLM adapter：禁止内部静默 mock。
  * 网络/HTTP 失败直接抛错（显式选择 ollama/hunyuan 时使用）。
+ * Media methods are forwarded only when the inner client implements them (P3-6).
  */
 export class StrictLlmWrapper implements LlmClient {
+  generateImage?: (prompt: string, opts?: MediaGenerationOptions) => Promise<MediaGenerationResult>;
+  generateVideo?: (prompt: string, opts?: MediaGenerationOptions) => Promise<MediaGenerationResult>;
+  generate3D?: (prompt: string, opts?: MediaGenerationOptions) => Promise<MediaGenerationResult>;
+
   constructor(
     private readonly inner: LlmClient,
     private readonly label: string,
-  ) {}
+  ) {
+    if (typeof inner.generateImage === "function") {
+      this.generateImage = (prompt, opts) => inner.generateImage!(prompt, opts);
+    }
+    if (typeof inner.generateVideo === "function") {
+      this.generateVideo = (prompt, opts) => inner.generateVideo!(prompt, opts);
+    }
+    if (typeof inner.generate3D === "function") {
+      this.generate3D = (prompt, opts) => inner.generate3D!(prompt, opts);
+    }
+  }
+
+  /** Expose wrapped client for duck-typed media helpers (image) and diagnostics. */
+  get wrapped(): LlmClient {
+    return this.inner;
+  }
 
   async chat(messages: ChatMessage[], opts?: ChatOptions): Promise<string> {
     try {

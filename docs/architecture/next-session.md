@@ -9,7 +9,8 @@
 - **Wave 1 已开工**（§12.18）：P3-1 ✅；P3-2 ✅；P3-3 ✅。
 - **P3-4 ✅**（§12.19）：G-field 双门 + `maybeAutoApplyCandidates`；默认仍 shadow。
 - **P3-5 ✅**（§12.20）：RFC-024；腾讯文档 OAuth 授权码 + 凭据环 + live list/get。
-- **下一优先**：P3-6（TokenHub 生视频/3D）或 P3-7 准备。
+- **P3-6 ✅**（§12.21）：RFC-025；Hunyuan generateVideo/3D + 轮询；三端 skip 门。
+- **下一优先**：P3-7（RFC-026 LLM 动态拆图）。
 - **P2 最小收口已完成**（§12.15–12.16）。权威排期仍以 §9.6 为准。
 
 ---

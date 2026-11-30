@@ -13,6 +13,8 @@ describe("P1-8 capability × host matrix", () => {
       expect.arrayContaining([
         "office_tools",
         "image_generation",
+        "video_generation",
+        "mesh_generation",
         "shadow_memory",
         "mcp_connectors",
         "web_search",

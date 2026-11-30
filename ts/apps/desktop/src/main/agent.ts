@@ -207,6 +207,12 @@ import {
   shouldBuildExplicitPlan,
 } from "./explicit-plan.js";
 import {
+  fulfill3DGenerationTask,
+  fulfillVideoGenerationTask,
+  requests3DGeneration,
+  requestsVideoGeneration,
+} from "@openintj/plane-execution";
+import {
   fulfillImageGenerationTask,
   requestsImageGeneration,
   taskIdFromContextTags,
@@ -1407,6 +1413,72 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
         } catch (error) {
           console.warn("[OpenINTJ desktop] memory flush failed; continuing without it", error);
         }
+        return result;
+      }
+      if (requestsVideoGeneration(query)) {
+        const video = await fulfillVideoGenerationTask({
+          query,
+          workspaceRoot: wsConfig.root,
+          taskId: taskIdFromContextTags(runOpts.contextTags),
+          llm: runOpts.llm ?? llm,
+          ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+        });
+        const result: InputStructuredTaoResult = {
+          traceId: randomUUID(),
+          status: "completed",
+          finalAnswer: video.finalAnswer,
+          iterations: 0,
+          reactTotalSteps: 0,
+          totalTokensSpent: 0,
+          durationMs: 0,
+          trajectory: [
+            {
+              timestamp: Date.now() / 1000,
+              state: { type: "final", answer: video.finalAnswer },
+              durationMs: 0,
+            },
+          ],
+          taskType: TaskType.CODE_GENERATION,
+          shaderMode: getShaderForTask(TaskType.CODE_GENERATION),
+          metrics:
+            video.status === "completed"
+              ? { videoGenerated: 1 }
+              : { videoGenerationSkipped: 1, [`videoSkip_${video.reason}`]: 1 },
+        };
+        await rememberTurn(query, result.finalAnswer, [...(runOpts.contextTags ?? [])]);
+        return result;
+      }
+      if (requests3DGeneration(query)) {
+        const mesh = await fulfill3DGenerationTask({
+          query,
+          workspaceRoot: wsConfig.root,
+          taskId: taskIdFromContextTags(runOpts.contextTags),
+          llm: runOpts.llm ?? llm,
+          ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+        });
+        const result: InputStructuredTaoResult = {
+          traceId: randomUUID(),
+          status: "completed",
+          finalAnswer: mesh.finalAnswer,
+          iterations: 0,
+          reactTotalSteps: 0,
+          totalTokensSpent: 0,
+          durationMs: 0,
+          trajectory: [
+            {
+              timestamp: Date.now() / 1000,
+              state: { type: "final", answer: mesh.finalAnswer },
+              durationMs: 0,
+            },
+          ],
+          taskType: TaskType.CODE_GENERATION,
+          shaderMode: getShaderForTask(TaskType.CODE_GENERATION),
+          metrics:
+            mesh.status === "completed"
+              ? { meshGenerated: 1 }
+              : { meshGenerationSkipped: 1, [`meshSkip_${mesh.reason}`]: 1 },
+        };
+        await rememberTurn(query, result.finalAnswer, [...(runOpts.contextTags ?? [])]);
         return result;
       }
       const scopedMemories =

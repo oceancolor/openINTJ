@@ -515,7 +515,7 @@ Wave3:  P3-3 ──> P3-6
 |---|---|
 | RFC-023 | Wave 1 开工即起草（P3-3） |
 | RFC-024 | ✅ P3-5（门槛已满足；正文见 `docs/rfcs/RFC-024-tencent-docs-live.md`） |
-| RFC-025 | TokenHub 控制台已开通对应视频/3D 模型 |
+| RFC-025 | ✅ P3-6（正文见 `docs/rfcs/RFC-025-tokenhub-video-3d.md`；真网仍依赖控制台开通） |
 | RFC-026 | Wave 3 开工前；须显式反向 RFC-007 动态拆图非目标 |
 
 #### 明确不进 P3 必做
@@ -824,7 +824,7 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | P2-3 | ✅ 默认开 | `OPENINTJ_SUBAGENTS` 默认开（`=0` 关）；`MAX_CONCURRENT` 默认 5；LLM 动态拆图仍独立 RFC |
 | P2-4 | ✅ 门控 | `memoryStatus.review` tally；`activation-gate` G-field≥50 + `OPENINTJ_MEMORY_AUTO_APPLY` fail-closed；**默认仍不自动晋升** |
 | P2-5 | ✅ 骨架 | RFC-022；`createHttpSseTransport`；`OPENINTJ_MCP_SERVERS` 支持 `url`+`tokenEnv` |
-| P2-6 | ✅ 契约 | `LlmClient.generateVideo?/generate3D?`；`MockLlmClient` + `video-generation` poll；真 TokenHub 视频/3D 待产品 API |
+| P2-6 | ✅ 契约 | `LlmClient.generateVideo?/generate3D?`；`MockLlmClient` + poll；真调用见 **P3-6 / §12.21** |
 | P2-7 | ✅ 骨架 | `createTencentDocsConnector` + env token；无凭据 fail-closed；输出带 `contentHash`/`docUrl` |
 | P2-8 | ⏸ 门控推迟 | `scripts/profile-hybrid-retriever.mjs`：N=20k avg≈9.5ms、`suggestRust=false`；无 CPU-bound 证据前 **不做 Rust** |
 
@@ -838,10 +838,10 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 |---|---|
 | 排期 | ✅ 写入 §9.6（P3-1…P3-8）+ §9.4 依赖扩展 |
 | 策略 | 混合轨：Wave1 还债∥OAuth；Wave2 激活/文档；Wave3 媒体/拆图 |
-| RFC 正文 | RFC-023 ✅；RFC-024 ✅（§12.20）；025–026 仍按门槛开写 |
+| RFC 正文 | RFC-023 ✅；RFC-024 ✅；RFC-025 ✅（§12.21）；026 仍按门槛开写 |
 | 开工 | → 见 **§12.18** |
 
-下一迭代：~~P3-4 / P3-5~~ → **P3-6**（TokenHub 视频/3D，额度门）或 **P3-7** 准备。
+下一迭代：~~P3-6~~ → **P3-7**（LLM 动态拆图 / RFC-026）或 P3-8 证据门。
 
 ### 12.18 P3 Wave 1 开工（2026-11-30）
 
@@ -880,7 +880,23 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | AuthContext | ✅ | `authContextFromOAuth`；connector status 带 `principalId` |
 | 单测 | ✅ | `tencent-docs-live.spec.ts`（mock OpenAPI/OAuth） |
 
-**P3-5 最小关闭。** 真网联调需开放平台 client + 用户授权；CI 仅 mock。下一优先：**P3-6** 或 Wave 3 准备。
+**P3-5 最小关闭。** 真网联调需开放平台 client + 用户授权；CI 仅 mock。
+
+### 12.21 P3-6 TokenHub 生视频 / 3D（2026-11-30）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| RFC-025 | ✅ | `docs/rfcs/RFC-025-tokenhub-video-3d.md` |
+| generateVideo | ✅ | `HunyuanClient` → wand/hunyuan-video + poll tasks |
+| generate3D | ✅ | `HunyuanClient` → api/3d/submit + query |
+| 轮询 | ✅ | queued/running→succeeded；3D in_progress→completed |
+| StrictLlmWrapper | ✅ | 仅在 inner 实现时转发 media 方法 |
+| 三端短路 | ✅ | CLI / server / desktop intent → fulfill*Task |
+| Skip 门 | ✅ | unsupported / quota(402/403) → skipped，不写假媒体 |
+| Capability | ✅ | `video_generation` / `mesh_generation` = opt_in |
+| 单测 | ✅ | `video-3d.spec.ts` + execution skip 门 |
+
+**P3-6 最小关闭。** 真调用需 TokenHub 开通 hy-video / hy-3d；CI mock。下一优先：**P3-7**。
 
 ---
 

@@ -76,8 +76,12 @@ import {
   createOfficeTools,
   createWebSearchTool,
   createWorkspaceTools,
+  fulfill3DGenerationTask,
   fulfillImageGenerationTask,
+  fulfillVideoGenerationTask,
+  requests3DGeneration,
   requestsImageGeneration,
+  requestsVideoGeneration,
   resolveWebSearchConfig,
   taskIdFromContextTags,
 } from "@openintj/plane-execution";
@@ -1216,6 +1220,69 @@ export const assembleServerAgent = async (opts: ServerAgentOpts = {}): Promise<S
         };
         enqueueShadowTurn(query, [...(runOpts.contextTags ?? [])]);
         return imageResult as never;
+      }
+      // P3-6：生视频 / 生3D（skip 门，不造假）。
+      if (requestsVideoGeneration(query)) {
+        const video = await fulfillVideoGenerationTask({
+          query,
+          workspaceRoot: wsConfig.root,
+          taskId: taskIdFromContextTags(runOpts.contextTags),
+          llm: runOpts.llm ?? llm,
+          ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+        });
+        const videoResult = {
+          traceId: randomUUID(),
+          status: "completed" as const,
+          finalAnswer: video.finalAnswer,
+          iterations: 0,
+          reactTotalSteps: 0,
+          totalTokensSpent: 0,
+          durationMs: 0,
+          trajectory: [
+            {
+              timestamp: Date.now() / 1000,
+              state: { type: "final" as const, answer: video.finalAnswer },
+              durationMs: 0,
+            },
+          ],
+          metrics:
+            video.status === "completed"
+              ? { videoGenerated: 1 }
+              : { videoGenerationSkipped: 1, [`videoSkip_${video.reason}`]: 1 },
+        };
+        enqueueShadowTurn(query, [...(runOpts.contextTags ?? [])]);
+        return videoResult as never;
+      }
+      if (requests3DGeneration(query)) {
+        const mesh = await fulfill3DGenerationTask({
+          query,
+          workspaceRoot: wsConfig.root,
+          taskId: taskIdFromContextTags(runOpts.contextTags),
+          llm: runOpts.llm ?? llm,
+          ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+        });
+        const meshResult = {
+          traceId: randomUUID(),
+          status: "completed" as const,
+          finalAnswer: mesh.finalAnswer,
+          iterations: 0,
+          reactTotalSteps: 0,
+          totalTokensSpent: 0,
+          durationMs: 0,
+          trajectory: [
+            {
+              timestamp: Date.now() / 1000,
+              state: { type: "final" as const, answer: mesh.finalAnswer },
+              durationMs: 0,
+            },
+          ],
+          metrics:
+            mesh.status === "completed"
+              ? { meshGenerated: 1 }
+              : { meshGenerationSkipped: 1, [`meshSkip_${mesh.reason}`]: 1 },
+        };
+        enqueueShadowTurn(query, [...(runOpts.contextTags ?? [])]);
+        return meshResult as never;
       }
       const prelude = await prepareRunPrelude(
         {

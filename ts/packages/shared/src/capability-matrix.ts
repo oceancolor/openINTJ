@@ -16,6 +16,8 @@ export type CapabilityId =
   | "office_tools"
   | "dev_tools"
   | "image_generation"
+  | "video_generation"
+  | "mesh_generation"
   | "shadow_memory"
   | "mcp_connectors"
   | "web_search"
@@ -25,6 +27,9 @@ export const CAPABILITY_HOST_MATRIX: Record<CapabilityId, Record<HostId, Capabil
   office_tools: { cli: "available", server: "available", desktop: "available" },
   dev_tools: { cli: "available", server: "available", desktop: "available" },
   image_generation: { cli: "partial", server: "partial", desktop: "available" },
+  /** P3-6: Hunyuan/TokenHub; skip when unsupported or no quota. */
+  video_generation: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
+  mesh_generation: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
   shadow_memory: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
   mcp_connectors: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
   web_search: { cli: "opt_in", server: "opt_in", desktop: "opt_in" },
