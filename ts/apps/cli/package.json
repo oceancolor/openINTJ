@@ -34,6 +34,7 @@
     "@openintj/profile": "workspace:*",
     "@openintj/runtime": "workspace:*",
     "@openintj/scheduler": "workspace:*",
+    "@openintj/server": "workspace:*",
     "@openintj/shared": "workspace:*",
     "@openintj/skills": "workspace:*",
     "@openintj/sync": "workspace:*",

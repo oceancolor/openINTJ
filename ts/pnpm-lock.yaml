@@ -84,6 +84,9 @@ importers:
       '@openintj/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
+      '@openintj/server':
+        specifier: workspace:*
+        version: link:../server
       '@openintj/shared':
         specifier: workspace:*
         version: link:../../packages/shared

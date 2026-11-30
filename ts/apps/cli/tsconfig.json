@@ -8,6 +8,7 @@
   },
   "include": ["src/**/*"],
   "references": [
+    { "path": "../server" },
     { "path": "../../packages/core" },
     { "path": "../../packages/shared" },
     { "path": "../../packages/planes/control" },

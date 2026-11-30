@@ -310,6 +310,107 @@ memory
     process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
   });
 
+program
+  .command("serve")
+  .alias("daemon")
+  .description(
+    "P2-1 常驻 HTTP daemon（默认 127.0.0.1:8788；只读入站 /inbound/v1；非本机须 OPENINTJ_INBOUND_TOKEN）",
+  )
+  .option("--host <host>", "绑定地址", process.env["HOST"] ?? "127.0.0.1")
+  .option(
+    "--port <port>",
+    "端口",
+    (v: string) => Number.parseInt(v, 10),
+    Number.parseInt(process.env["PORT"] ?? "8788", 10),
+  )
+  .option(
+    "-p, --provider <provider>",
+    "LLM 提供方: auto | ollama | hunyuan | kimi | minimax | glm | mock",
+    process.env["LLM_PROVIDER"] ?? "auto",
+  )
+  .action(async (rawOpts: unknown) => {
+    const opts = rawOpts as { host: string; port: number; provider: LlmProvider };
+    process.env["HOST"] = opts.host;
+    process.env["PORT"] = String(opts.port);
+    process.env["LLM_PROVIDER"] = opts.provider;
+
+    const { assertInboundBindSafe, startServer } = await importServe();
+    const bindError = assertInboundBindSafe(opts.host);
+    if (bindError) {
+      process.stderr.write(kleur.red(`${bindError}\n`));
+      process.exit(1);
+    }
+
+    process.stderr.write(
+      kleur.gray(
+        `[serve] starting daemon host=${opts.host} port=${opts.port} provider=${opts.provider}\n`,
+      ),
+    );
+    const started = await startServer({
+      host: opts.host,
+      port: opts.port,
+      llmProvider: opts.provider,
+      skipEnvLoad: true,
+    });
+
+    const shutdown = async (signal: string) => {
+      process.stderr.write(kleur.gray(`\n[serve] ${signal} — shutting down\n`));
+      try {
+        await started.close();
+      } catch (error) {
+        process.stderr.write(
+          kleur.yellow(
+            `[serve] close: ${error instanceof Error ? error.message : String(error)}\n`,
+          ),
+        );
+      }
+      process.exit(0);
+    };
+    process.on("SIGINT", () => void shutdown("SIGINT"));
+    process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  });
+
+/** Resolve server listen helpers: prefer package export, fall back to sibling source (tsx). */
+async function importServe(): Promise<{
+  assertInboundBindSafe: (host: string, env?: NodeJS.ProcessEnv) => string | undefined;
+  startServer: (opts?: {
+    host?: string;
+    port?: number;
+    llmProvider?: LlmProvider;
+    skipEnvLoad?: boolean;
+  }) => Promise<{ close: () => Promise<void> }>;
+}> {
+  try {
+    const mod = await import("@openintj/server/listen");
+    const inbound = await import("@openintj/server/inbound");
+    return {
+      assertInboundBindSafe: inbound.assertInboundBindSafe,
+      startServer: mod.startServer,
+    };
+  } catch {
+    const { pathToFileURL, fileURLToPath } = await import("node:url");
+    const { resolve, dirname } = await import("node:path");
+    const here = dirname(fileURLToPath(import.meta.url));
+    const listenHref = pathToFileURL(resolve(here, "../../server/src/listen.ts")).href;
+    const inboundHref = pathToFileURL(resolve(here, "../../server/src/inbound.ts")).href;
+    const mod = (await import(listenHref)) as {
+      startServer: (opts?: {
+        host?: string;
+        port?: number;
+        llmProvider?: LlmProvider;
+        skipEnvLoad?: boolean;
+      }) => Promise<{ close: () => Promise<void> }>;
+    };
+    const inbound = (await import(inboundHref)) as {
+      assertInboundBindSafe: (host: string, env?: NodeJS.ProcessEnv) => string | undefined;
+    };
+    return {
+      assertInboundBindSafe: inbound.assertInboundBindSafe,
+      startServer: mod.startServer,
+    };
+  }
+}
+
 program.parseAsync().catch((err) => {
   console.error(kleur.red("[error]"), err);
   process.exit(1);

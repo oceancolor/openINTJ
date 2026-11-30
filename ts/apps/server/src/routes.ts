@@ -6,6 +6,7 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { ServerAgent } from "./agent.js";
 import { retrieveHybrid } from "./hybrid-retrieve.js";
+import { inboundAuthMiddleware } from "./inbound.js";
 
 const ChatBodySchema = z.object({
   query: z.string().min(1),
@@ -752,11 +753,12 @@ export const buildApp = (agent: ServerAgent): Hono => {
   });
 
   /**
-   * P2-1：入站只读白名单（默认绑定 127.0.0.1）。
+   * P2-1：入站只读白名单（默认绑定 127.0.0.1；非本机须 OPENINTJ_INBOUND_TOKEN）。
    * 不经此前缀的写操作（chat / POST schedules / tools）不在入站面暴露。
    * 出站通知仍走 @openintj/channels（RFC-018）；本路由不接收外部 webhook 命令。
    */
   const inbound = new Hono();
+  inbound.use("*", inboundAuthMiddleware);
   inbound.get("/healthz", (c) => c.json({ ok: true, surface: "inbound-v1" }));
   inbound.get("/status", async (c) => {
     const status = await agent.status();
@@ -785,6 +787,24 @@ export const buildApp = (agent: ServerAgent): Hono => {
       );
     }
   });
+  inbound.get("/memory/candidates", async (c) => {
+    try {
+      const limitRaw = c.req.query("limit");
+      const limit = limitRaw ? Number(limitRaw) : 50;
+      const candidates = await agent.persistentStore.listMemoryCandidates({
+        limit: Number.isFinite(limit) && limit > 0 ? Math.min(limit, 200) : 50,
+      });
+      return c.json({ surface: "inbound-v1", total: candidates.length, candidates });
+    } catch (error) {
+      return c.json(
+        {
+          error: "canonical_unavailable",
+          message: error instanceof Error ? error.message : String(error),
+        },
+        503,
+      );
+    }
+  });
   inbound.get("/schedules", (c) =>
     c.json({ surface: "inbound-v1", jobs: agent.scheduler.list() }),
   );
@@ -792,7 +812,7 @@ export const buildApp = (agent: ServerAgent): Hono => {
     c.json(
       {
         error: "inbound_intent_not_allowed",
-        hint: "Only GET /inbound/v1/{healthz,status,memory,memory/status,schedules}",
+        hint: "Only GET /inbound/v1/{healthz,status,memory,memory/status,memory/candidates,schedules}",
       },
       405,
     ),

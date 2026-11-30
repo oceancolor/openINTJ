@@ -741,10 +741,22 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | 项 | 结果 | 说明 |
 |---|---|---|
 | 常驻进程 | ✅ 文档化 | `@openintj/server`（`HOST=127.0.0.1` `PORT=8788`）即 daemon：scheduler 已 `start()` |
-| 入站白名单 | ✅ | `GET /inbound/v1/{healthz,status,memory,memory/status,schedules}`；其它意图 405 |
+| 入站白名单 | ✅ | `GET /inbound/v1/{healthz,status,memory,memory/status,memory/candidates,schedules}`；其它意图 405 |
 | 通道包 | 不变 | RFC-018 仍只出不进；入站不放进 `@openintj/channels` |
 
-**仍开放（P2）**：P2-1 公网/令牌加固；P2-2 鉴权；P2-3 多 Agent 默认开；P2-4 G-field/G-activate；P2-5 HTTP MCP；P2-6/7；P2-8；200 轮 A/B；audit FINDING。
+### 12.15 P2-1 收口（2026-11-30）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 入站令牌 | ✅ | `OPENINTJ_INBOUND_TOKEN` → Bearer / `X-OpenINTJ-Inbound-Token`；`healthz` 免鉴权；其它入站 401 |
+| 非本机护栏 | ✅ | `HOST` 非 loopback 且无令牌 → **拒绝启动**（`assertInboundBindSafe`） |
+| CLI 常驻入口 | ✅ | `openintj serve`（alias `daemon`）→ `startServer`；SIGINT/SIGTERM 优雅关闭 |
+| 白名单补全 | ✅ | 另含 `GET /inbound/v1/memory/candidates`（只读人审列表） |
+| 单测 | ✅ | `inbound.spec.ts` + routes P2-1 |
+
+**P2-1 关闭。** 全站 `/api/*` 鉴权仍属 **P2-2**（非本机时务必设令牌，且勿把命令面当公网产品面）。
+
+**仍开放（P2）**：P2-2 鉴权；P2-3 多 Agent 默认开；P2-4 G-field/G-activate；P2-5 HTTP MCP；P2-6/7；P2-8；200 轮 A/B；audit FINDING。
 
 ---
 

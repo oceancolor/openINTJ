@@ -5,6 +5,16 @@
   "type": "module",
   "description": "OpenINTJ HTTP 服务（云端模式，可选）",
   "main": "./dist/index.js",
+  "exports": {
+    "./listen": {
+      "types": "./dist/listen.d.ts",
+      "default": "./dist/listen.js"
+    },
+    "./inbound": {
+      "types": "./dist/inbound.d.ts",
+      "default": "./dist/inbound.js"
+    }
+  },
   "scripts": {
     "build": "tsc -b",
     "dev": "tsx watch src/index.ts",

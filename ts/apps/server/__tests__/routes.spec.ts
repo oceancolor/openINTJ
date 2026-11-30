@@ -122,19 +122,29 @@ describe("server routes (Hono fetch handler)", () => {
 
   it("P2-1: /inbound/v1 只读白名单允许 GET，拒绝写意图", async () => {
     const agent = await assembleServerAgent({ llmProvider: "mock" });
-    const app = buildApp(agent);
-    const health = await app.request("/inbound/v1/healthz");
-    expect(health.status).toBe(200);
-    expect(((await health.json()) as { surface?: string }).surface).toBe("inbound-v1");
+    try {
+      const app = buildApp(agent);
+      const health = await app.request("/inbound/v1/healthz");
+      expect(health.status).toBe(200);
+      expect(((await health.json()) as { surface?: string }).surface).toBe("inbound-v1");
 
-    const status = await app.request("/inbound/v1/status");
-    expect(status.status).toBe(200);
+      const status = await app.request("/inbound/v1/status");
+      expect(status.status).toBe(200);
 
-    const schedules = await app.request("/inbound/v1/schedules");
-    expect(schedules.status).toBe(200);
+      const schedules = await app.request("/inbound/v1/schedules");
+      expect(schedules.status).toBe(200);
 
-    const denied = await app.request("/inbound/v1/chat", { method: "POST", body: "{}" });
-    expect(denied.status).toBe(405);
+      const memory = await app.request("/inbound/v1/memory");
+      expect(memory.status).toBe(200);
+
+      const candidates = await app.request("/inbound/v1/memory/candidates");
+      expect([200, 503]).toContain(candidates.status);
+
+      const denied = await app.request("/inbound/v1/chat", { method: "POST", body: "{}" });
+      expect(denied.status).toBe(405);
+    } finally {
+      await agent.close();
+    }
   });
 
   it("/api/profile supports CRUD + export (RFC-014)", async () => {
