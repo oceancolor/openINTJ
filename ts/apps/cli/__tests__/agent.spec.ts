@@ -633,6 +633,9 @@ describe("assembleAgent E2E (mock LLM)", () => {
       const store = agent.memory.store as { canonical?: { memoryEpoch(): Promise<number> } };
       expect(store.canonical).toBeTruthy();
       expect(await store.canonical!.memoryEpoch()).toBeGreaterThanOrEqual(0);
+      expect(agent.persistentStore?.canonical).toBeTruthy();
+      const candidates = await agent.persistentStore!.listMemoryCandidates({ limit: 10 });
+      expect(Array.isArray(candidates)).toBe(true);
       await agent.run("记住：我喜欢喝绿茶");
     } finally {
       if (prevWriter === undefined) delete process.env["OPENINTJ_MEMORY_WRITER"];

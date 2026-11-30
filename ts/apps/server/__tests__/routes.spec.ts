@@ -120,6 +120,23 @@ describe("server routes (Hono fetch handler)", () => {
     expect([404, 503]).toContain(bad.status);
   });
 
+  it("P2-1: /inbound/v1 只读白名单允许 GET，拒绝写意图", async () => {
+    const agent = await assembleServerAgent({ llmProvider: "mock" });
+    const app = buildApp(agent);
+    const health = await app.request("/inbound/v1/healthz");
+    expect(health.status).toBe(200);
+    expect(((await health.json()) as { surface?: string }).surface).toBe("inbound-v1");
+
+    const status = await app.request("/inbound/v1/status");
+    expect(status.status).toBe(200);
+
+    const schedules = await app.request("/inbound/v1/schedules");
+    expect(schedules.status).toBe(200);
+
+    const denied = await app.request("/inbound/v1/chat", { method: "POST", body: "{}" });
+    expect(denied.status).toBe(405);
+  });
+
   it("/api/profile supports CRUD + export (RFC-014)", async () => {
     const agent = await assembleServerAgent({ llmProvider: "mock" });
     const app = buildApp(agent);

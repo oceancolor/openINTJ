@@ -717,9 +717,34 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 |---|---|---|
 | Server 候选人审 | ✅ 起步 | `GET /api/memory/candidates`、`POST .../approve|reject`、`GET /api/memory/status`（对齐 desktop MemoryPanel） |
 | Desktop 人审台 | ✅ 已有 | IPC + MemoryPanel（此前已接） |
-| 误存率决策门 / CLI 人审 | ⏳ | 仍挂：`writer-eval` 发布误存率 + CLI 审批面；激活时间表未出 |
+| 误存率决策门 / CLI 人审 | ⏳→见 §12.14 | 当时仍挂 |
 
-**仍开放（P2）**：P2-1 入站+daemon；P2-2 鉴权；P2-3 多 Agent 默认开；P2-5 HTTP MCP；P2-6/7 生视频/腾讯文档；200 轮 A/B；audit FINDING 资产。
+### 12.14 P2 续推（2026-11-30）
+
+#### P2-4 收口
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| CLI 人审 | ✅ | `openintj memory status\|candidates\|approve\|reject`（需 `OPENINTJ_DATA_DIR`）；`AssembledAgent.persistentStore` |
+| 误存率发布 | ✅ fixture 臂 | `openintj memory eval-writer` → fixture **falseWrites=0** / 14 samples（与 `writer-eval.spec` 一致）；live 臂仍 env 门 `OPENINTJ_WRITER_EVAL=1` |
+| 激活时间表 | ✅ 文档门 | 见下表；**默认仍不自动晋升** |
+
+| Gate | 准则 | 证据 | 动作 |
+|---|---|---|---|
+| G-eval | fixture `falseWrites=0`；live 另行发布 | `memory eval-writer` / writer-eval-live | 仅发布 |
+| G-review | 人审三端齐 | desktop MemoryPanel + server API + CLI memory | ✅ 已满足 |
+| G-field | 真实 dismiss/(applied+dismissed) 有数据门槛 | candidates 计数 | 待运营数据 |
+| G-activate | 白名单 auto-apply | 未来 `OPENINTJ_MEMORY_AUTO_APPLY` | **未开**；默认 shadow_only |
+
+#### P2-1 起步：入站只读 + 常驻
+
+| 项 | 结果 | 说明 |
+|---|---|---|
+| 常驻进程 | ✅ 文档化 | `@openintj/server`（`HOST=127.0.0.1` `PORT=8788`）即 daemon：scheduler 已 `start()` |
+| 入站白名单 | ✅ | `GET /inbound/v1/{healthz,status,memory,memory/status,schedules}`；其它意图 405 |
+| 通道包 | 不变 | RFC-018 仍只出不进；入站不放进 `@openintj/channels` |
+
+**仍开放（P2）**：P2-1 公网/令牌加固；P2-2 鉴权；P2-3 多 Agent 默认开；P2-4 G-field/G-activate；P2-5 HTTP MCP；P2-6/7；P2-8；200 轮 A/B；audit FINDING。
 
 ---
 

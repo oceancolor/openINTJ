@@ -255,6 +255,11 @@ export interface AssembledAgent {
   control: ControlPlane;
   execution: Executor;
   memory: MemoryPlane;
+  /**
+   * P2-4：real+canonical 装配时暴露，供 CLI `memory candidates|approve|reject`。
+   * 内存模式 / 无 dataDir 时为 undefined。
+   */
+  persistentStore?: PersistentMemoryStore;
   governance: GovernancePlane;
   contextEngine: ContextEngine;
   hybridIndex: MemoryHybridIndex;
@@ -444,6 +449,7 @@ const buildAgentCore = (
   subagentMaxRisk: ToolRisk;
   workspaceRoot: string;
   enqueueShadowTurn?: (userText: string, tags: readonly string[]) => void;
+  persistentStore?: PersistentMemoryStore;
 } => {
   const hooks = hooksInput ?? new HookBus();
   attachProductTraitSignals(hooks);
@@ -790,6 +796,7 @@ const buildAgentCore = (
     ...(memoryBundle?.enqueueShadowTurn
       ? { enqueueShadowTurn: memoryBundle.enqueueShadowTurn }
       : {}),
+    ...(memoryBundle?.store ? { persistentStore: memoryBundle.store } : {}),
     ...(modelRuntime
       ? {
           modelRuntime: modelRuntime.status,
@@ -808,6 +815,7 @@ const attachRun = (core: ReturnType<typeof buildAgentCore>): AssembledAgent => {
     control: core.control,
     execution: core.execution,
     memory: core.memory,
+    ...(core.persistentStore ? { persistentStore: core.persistentStore } : {}),
     governance: core.governance,
     contextEngine: core.contextEngine,
     hybridIndex: core.hybridIndex,

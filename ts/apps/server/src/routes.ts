@@ -751,5 +751,53 @@ export const buildApp = (agent: ServerAgent): Hono => {
     return c.json({ total: active.length, skills: active });
   });
 
+  /**
+   * P2-1：入站只读白名单（默认绑定 127.0.0.1）。
+   * 不经此前缀的写操作（chat / POST schedules / tools）不在入站面暴露。
+   * 出站通知仍走 @openintj/channels（RFC-018）；本路由不接收外部 webhook 命令。
+   */
+  const inbound = new Hono();
+  inbound.get("/healthz", (c) => c.json({ ok: true, surface: "inbound-v1" }));
+  inbound.get("/status", async (c) => {
+    const status = await agent.status();
+    return c.json({
+      surface: "inbound-v1",
+      llm: status.llm,
+      productBehavior: status.productBehavior,
+      taskPool: status.taskPool,
+    });
+  });
+  inbound.get("/memory", async (c) => {
+    const topK = Math.min(Number(c.req.query("topK") ?? 10) || 10, 50);
+    const list = await agent.persistentStore.metadataStore.listFragmentMeta({ limit: topK });
+    return c.json({ surface: "inbound-v1", recent: list });
+  });
+  inbound.get("/memory/status", async (c) => {
+    try {
+      return c.json({ surface: "inbound-v1", ...(await agent.persistentStore.memoryStatus()) });
+    } catch (error) {
+      return c.json(
+        {
+          error: "memory_status_unavailable",
+          message: error instanceof Error ? error.message : String(error),
+        },
+        503,
+      );
+    }
+  });
+  inbound.get("/schedules", (c) =>
+    c.json({ surface: "inbound-v1", jobs: agent.scheduler.list() }),
+  );
+  inbound.all("/*", (c) =>
+    c.json(
+      {
+        error: "inbound_intent_not_allowed",
+        hint: "Only GET /inbound/v1/{healthz,status,memory,memory/status,schedules}",
+      },
+      405,
+    ),
+  );
+  app.route("/inbound/v1", inbound);
+
   return app;
 };

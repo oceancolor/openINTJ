@@ -209,6 +209,107 @@ program
     process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
   });
 
+const memory = program.command("memory").description("P2-4 影子记忆候选人审（需 OPENINTJ_DATA_DIR + canonical）");
+
+memory
+  .command("status")
+  .description("canonical / epoch / 候选计数")
+  .action(async () => {
+    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    if (!agent.persistentStore?.canonical) {
+      process.stderr.write(
+        kleur.yellow(
+          "canonical 未启用：设置 OPENINTJ_DATA_DIR 并用 assembleAgentAsync 真持久化后再试。\n",
+        ),
+      );
+      process.exitCode = 2;
+      return;
+    }
+    const status = await agent.persistentStore.memoryStatus();
+    process.stdout.write(`${JSON.stringify(status, null, 2)}\n`);
+  });
+
+memory
+  .command("candidates")
+  .description("列出 shadow_only 待审候选")
+  .option("--limit <n>", "上限", (v) => Number.parseInt(v, 10), 50)
+  .action(async (rawOpts: unknown) => {
+    const opts = rawOpts as { limit: number };
+    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    if (!agent.persistentStore?.canonical) {
+      process.stderr.write(kleur.yellow("canonical 未启用（需 OPENINTJ_DATA_DIR）。\n"));
+      process.exitCode = 2;
+      return;
+    }
+    const candidates = await agent.persistentStore.listMemoryCandidates({
+      limit: opts.limit > 0 ? opts.limit : 50,
+    });
+    process.stdout.write(`${JSON.stringify({ total: candidates.length, candidates }, null, 2)}\n`);
+  });
+
+memory
+  .command("approve")
+  .description("批准候选（晋升生效）")
+  .argument("<id>", "candidate id")
+  .action(async (id: string) => {
+    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    if (!agent.persistentStore?.canonical) {
+      process.stderr.write(kleur.yellow("canonical 未启用（需 OPENINTJ_DATA_DIR）。\n"));
+      process.exitCode = 2;
+      return;
+    }
+    try {
+      const out = await agent.persistentStore.reviewMemoryCandidate(id, "approve", "cli-user");
+      process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+    } catch (error) {
+      process.stderr.write(kleur.red(`${error instanceof Error ? error.message : String(error)}\n`));
+      process.exitCode = 1;
+    }
+  });
+
+memory
+  .command("reject")
+  .description("拒绝候选（dismiss）")
+  .argument("<id>", "candidate id")
+  .action(async (id: string) => {
+    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    if (!agent.persistentStore?.canonical) {
+      process.stderr.write(kleur.yellow("canonical 未启用（需 OPENINTJ_DATA_DIR）。\n"));
+      process.exitCode = 2;
+      return;
+    }
+    try {
+      const out = await agent.persistentStore.reviewMemoryCandidate(id, "reject", "cli-user");
+      process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+    } catch (error) {
+      process.stderr.write(kleur.red(`${error instanceof Error ? error.message : String(error)}\n`));
+      process.exitCode = 1;
+    }
+  });
+
+memory
+  .command("eval-writer")
+  .description("发布 fixture writer 误存率（G5.4 确定性臂）")
+  .action(async () => {
+    const { createFixtureWriter, evaluateWriter } = await import("@openintj/plane-memory");
+    const report = await evaluateWriter(createFixtureWriter());
+    const samples = report.totals.samples;
+    const rate = samples > 0 ? report.totals.falseWrites / samples : 0;
+    const out = {
+      arm: "fixture",
+      samples,
+      falseWrites: report.totals.falseWrites,
+      falseWriteRate: rate,
+      accuracy: report.totals.accuracy,
+      recall: report.totals.recall,
+      hits: report.totals.hits,
+      misses: report.totals.misses,
+      correctNones: report.totals.correctNones,
+      publishedAt: new Date().toISOString(),
+    };
+    process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+  });
+
 program.parseAsync().catch((err) => {
   console.error(kleur.red("[error]"), err);
   process.exit(1);
