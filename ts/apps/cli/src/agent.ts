@@ -391,7 +391,7 @@ const buildCliShadowBundle = (
           memoryEpoch: await persistentStore.canonical!.memoryEpoch(),
           extractionRevision: 1,
         };
-        await shadowPipeline.enqueue({
+        const shadowResult = await shadowPipeline.enqueue({
           key: {
             sourceJournalId: "cli",
             sourceCommitId: commitId,
@@ -402,6 +402,10 @@ const buildCliShadowBundle = (
           input,
           scope,
         });
+        // P3-4：影子落盘后尝试 fail-closed auto-apply（默认 off / 须 G-field）。
+        if (shadowResult.status === "shadow_recorded" && shadowResult.validated > 0) {
+          await persistentStore.maybeAutoApplyCandidates();
+        }
       } catch (error) {
         console.warn("[OpenINTJ cli] shadow writer enqueue failed; continuing", error);
       }

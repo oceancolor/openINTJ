@@ -6,8 +6,9 @@
 ## P3 / 后续独立 RFC（2026-11-30）
 
 - **权威排期**：[`docs/openINTJ-整体评测与升级建议规划.md`](../openINTJ-整体评测与升级建议规划.md) **§9.6**（波次 / 依赖 / RFC-023…026 开写门槛）；落地记录 **§12.17**。
-- **Wave 1 已开工**（§12.18）：P3-1 audit FINDING 回流 ✅；P3-2 200 轮 A/B fixture ✅；P3-3 RFC-023 + AuthContext ✅。
-- **下一优先**：P3-4（G-field 过门后 auto-apply）或 P3-5（腾讯文档 live / OAuth provider）。
+- **Wave 1 已开工**（§12.18）：P3-1 ✅；P3-2 ✅；P3-3 ✅。
+- **P3-4 ✅**（§12.19）：G-field 双门 + `maybeAutoApplyCandidates`；默认仍 shadow。
+- **下一优先**：P3-5（腾讯文档 live / OAuth provider）。
 - **P2 最小收口已完成**（§12.15–12.16）。权威排期仍以 §9.6 为准。
 
 ---

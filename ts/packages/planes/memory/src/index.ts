@@ -17,6 +17,7 @@ export * from "./writer.js";
 export * from "./writer-llm.js";
 export * from "./writer-pipeline.js";
 export * from "./activation-gate.js";
+export * from "./auto-apply.js";
 export * from "./persistence-factory.js";
 export * from "./eval/retrieval-metrics.js";
 export * from "./eval/writer-eval.js";

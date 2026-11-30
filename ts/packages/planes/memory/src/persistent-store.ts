@@ -23,6 +23,14 @@ import {
   type CandidateReceiveKey,
   type WriterPipelineStats,
 } from "./canonical.js";
+import {
+  type AutoApplyAuditEntry,
+  type AutoApplyReport,
+  evaluateFieldGate,
+  resolveAutoApplyPolicy,
+  resolveFieldDeadlineMs,
+} from "./activation-gate.js";
+import { AUTO_APPLY_PRINCIPAL, runAutoApplyPass } from "./auto-apply.js";
 import { type EmbeddingSpace, embeddingSpaceForEmbedder } from "./embedding-space.js";
 import { type AddOptions, MemoryStore, type MemoryStoreConfig } from "./store.js";
 import type { MemoryCandidate } from "./writer.js";
@@ -225,6 +233,9 @@ export class PersistentMemoryStore extends MemoryStore {
   private isInitialized = false;
   /** 最近一次持久化失败（链已隔离，不毒化后续写入；供状态面读取）。 */
   lastPersistError: string | undefined;
+  /** P3-4：auto-apply 审计环（进程内；最近 N 条）。 */
+  private readonly autoApplyAuditLog: AutoApplyAuditEntry[] = [];
+  private static readonly AUTO_APPLY_AUDIT_CAP = 200;
 
   constructor(opts: PersistentMemoryStoreOpts) {
     super(opts.storeConfig ?? {}, {
@@ -713,10 +724,19 @@ export class PersistentMemoryStore extends MemoryStore {
       dismissed: number;
       reviewed: number;
     };
+    /** P3-4：auto-apply 门控快照（不执行 apply）。 */
+    autoApply: {
+      envEnabled: boolean;
+      fieldPassed: boolean;
+      fieldReason: string;
+      auditCount: number;
+    };
   }> {
     const index = await this.indexStatus();
     const emptyReview = { shadowOnly: 0, applied: 0, dismissed: 0, reviewed: 0 };
+    const policy = resolveAutoApplyPolicy();
     if (!this.canonical) {
+      const field = evaluateFieldGate(emptyReview, { deadlineMs: resolveFieldDeadlineMs() });
       return {
         canonicalEnabled: false,
         activeCount: this.totalCount,
@@ -728,6 +748,12 @@ export class PersistentMemoryStore extends MemoryStore {
         index,
         writerStats: [],
         review: emptyReview,
+        autoApply: {
+          envEnabled: policy.enabled,
+          fieldPassed: field.passed,
+          fieldReason: field.reason,
+          auditCount: this.autoApplyAuditLog.length,
+        },
       };
     }
     const all = await this.canonical.listRecords({ includeInactive: true });
@@ -736,6 +762,13 @@ export class PersistentMemoryStore extends MemoryStore {
     const shadowOnly = outcomes.filter((o) => o.status === "shadow_only").length;
     const applied = outcomes.filter((o) => o.status === "applied").length;
     const dismissed = outcomes.filter((o) => o.status === "dismissed").length;
+    const review = {
+      shadowOnly,
+      applied,
+      dismissed,
+      reviewed: applied + dismissed,
+    };
+    const field = evaluateFieldGate(review, { deadlineMs: resolveFieldDeadlineMs() });
     return {
       canonicalEnabled: true,
       activeCount: all.filter((r) => r.state === "active").length,
@@ -746,11 +779,12 @@ export class PersistentMemoryStore extends MemoryStore {
       memoryEpoch: await this.canonical.memoryEpoch(),
       index,
       writerStats: await this.canonical.listWriterPipelineStats(),
-      review: {
-        shadowOnly,
-        applied,
-        dismissed,
-        reviewed: applied + dismissed,
+      review,
+      autoApply: {
+        envEnabled: policy.enabled,
+        fieldPassed: field.passed,
+        fieldReason: field.reason,
+        auditCount: this.autoApplyAuditLog.length,
       },
     };
   }
@@ -852,6 +886,40 @@ export class PersistentMemoryStore extends MemoryStore {
       { ...outcome, status: "applied", updatedAt: Date.now() },
     ]);
     return { candidateId, status: "applied", ...(fragmentId ? { fragmentId } : {}) };
+  }
+
+  /**
+   * P3-4：G-field 过门且 OPENINTJ_MEMORY_AUTO_APPLY 开启时，对 shadow_only 白名单 kind
+   * 真实调用 approve。默认关闭；失败单条记审计，不抛崩管线。
+   */
+  async maybeAutoApplyCandidates(opts?: {
+    candidateIds?: readonly string[];
+    principalId?: string;
+    env?: NodeJS.ProcessEnv;
+    nowMs?: number;
+  }): Promise<AutoApplyReport> {
+    const outcomes = await this.listMemoryCandidates();
+    const report = await runAutoApplyPass({
+      outcomes,
+      apply: (id, principalId) => this.reviewMemoryCandidate(id, "approve", principalId),
+      ...(opts?.candidateIds ? { candidateIds: opts.candidateIds } : {}),
+      principalId: opts?.principalId ?? AUTO_APPLY_PRINCIPAL,
+      ...(opts?.env ? { env: opts.env } : {}),
+      ...(opts?.nowMs !== undefined ? { nowMs: opts.nowMs } : {}),
+      onAudit: (entry) => {
+        this.autoApplyAuditLog.push(entry);
+        while (this.autoApplyAuditLog.length > PersistentMemoryStore.AUTO_APPLY_AUDIT_CAP) {
+          this.autoApplyAuditLog.shift();
+        }
+      },
+    });
+    return report;
+  }
+
+  /** P3-4 审计日志只读面（最近条目）。 */
+  listAutoApplyAudit(limit = 50): readonly AutoApplyAuditEntry[] {
+    const n = Math.max(0, Math.min(limit, this.autoApplyAuditLog.length));
+    return this.autoApplyAuditLog.slice(-n);
   }
 
   /** 用 fragmentId 显式重新指派 memoryType（短期 → 长期 promotion 时用）。 */

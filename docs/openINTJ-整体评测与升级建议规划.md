@@ -854,6 +854,19 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 
 **Wave 1 代码入口已开。** 下一优先：P3-4（G-field 数据）或 P3-5（依赖 OAuth provider 落地）。
 
+### 12.19 P3-4 真 auto-apply 接线（2026-11-30）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| G-field 双门 | ✅ | `reviewed≥50` **或** 复盘日 `2026-12-02+08`（可 `OPENINTJ_MEMORY_FIELD_DEADLINE_MS`） |
+| 真 approve | ✅ | `PersistentMemoryStore.maybeAutoApplyCandidates` → `reviewMemoryCandidate(approve)` |
+| 白名单 | ✅ | `OPENINTJ_MEMORY_AUTO_APPLY=preference,fact`（复数别名可）；默认 off |
+| 审计 | ✅ | `listAutoApplyAudit` + `memoryStatus.autoApply` |
+| 三端接线 | ✅ | CLI/server/desktop 影子 `enqueue` 后调用 |
+| 默认行为 | ✅ | env 未设 → 仍 shadow_only |
+
+**P3-4 关闭（fail-closed）。** 下一优先：P3-5 腾讯文档 live / OAuth。
+
 ---
 
 *α — 量化精英阿尔法　|　结论先行，依据随后，风险不藏。*

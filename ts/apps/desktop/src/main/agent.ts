@@ -848,7 +848,7 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
           memoryEpoch: await persistentStore.canonical!.memoryEpoch(),
           extractionRevision: 1,
         };
-        await shadowPipeline.enqueue({
+        const shadowResult = await shadowPipeline.enqueue({
           key: {
             sourceJournalId: "desktop",
             sourceCommitId: commitId,
@@ -859,6 +859,15 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
           input,
           scope,
         });
+        // P3-4：影子落盘后尝试 fail-closed auto-apply（默认 off / 须 G-field）。
+        if (shadowResult.status === "shadow_recorded" && shadowResult.validated > 0) {
+          const report = await persistentStore.maybeAutoApplyCandidates();
+          if (report.applied > 0 || report.failed > 0) {
+            console.log(
+              `[OpenINTJ desktop] auto-apply applied=${report.applied} failed=${report.failed} field=${report.field.passed}`,
+            );
+          }
+        }
       } catch (error) {
         console.warn("[OpenINTJ desktop] shadow writer enqueue failed; continuing", error);
       }
