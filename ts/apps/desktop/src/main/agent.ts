@@ -83,6 +83,12 @@ import {
   resolveWebSearchConfig,
 } from "@openintj/plane-execution";
 import {
+  fulfill3DGenerationTask,
+  fulfillVideoGenerationTask,
+  requests3DGeneration,
+  requestsVideoGeneration,
+} from "@openintj/plane-execution";
+import {
   type ApprovalBroker,
   GovernancePlane,
   type GrantStore,
@@ -206,12 +212,6 @@ import {
   formatExplicitPlanBlock,
   shouldBuildExplicitPlan,
 } from "./explicit-plan.js";
-import {
-  fulfill3DGenerationTask,
-  fulfillVideoGenerationTask,
-  requests3DGeneration,
-  requestsVideoGeneration,
-} from "@openintj/plane-execution";
 import {
   fulfillImageGenerationTask,
   requestsImageGeneration,

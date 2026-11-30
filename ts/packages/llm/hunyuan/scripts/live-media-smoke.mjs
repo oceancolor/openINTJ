@@ -2,7 +2,7 @@
  * Live TokenHub hy-video / hy-3d smoke (requires HUNYUAN_API_KEY + postpay).
  * Usage (from repo): node packages/llm/hunyuan/scripts/live-media-smoke.mjs
  */
-import { resolve, dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadOpenintjEnv } from "@openintj/shared";
 import { HunyuanClient } from "../dist/client.js";
