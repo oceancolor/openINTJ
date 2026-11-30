@@ -101,6 +101,7 @@ export const inboundAuthMiddleware = async (
     );
   }
   await next();
+  return;
 };
 
 /**
@@ -127,4 +128,5 @@ export const apiAuthMiddleware = async (c: Context, next: Next): Promise<Respons
   }
   c.set("auth", auth);
   await next();
+  return;
 };
