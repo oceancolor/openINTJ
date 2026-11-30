@@ -826,7 +826,7 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | P2-5 | ✅ 骨架 | RFC-022；`createHttpSseTransport`；`OPENINTJ_MCP_SERVERS` 支持 `url`+`tokenEnv` |
 | P2-6 | ✅ 契约 | `LlmClient.generateVideo?/generate3D?`；`MockLlmClient` + poll；真调用见 **P3-6 / §12.21** |
 | P2-7 | ✅ 骨架 | `createTencentDocsConnector` + env token；无凭据 fail-closed；输出带 `contentHash`/`docUrl` |
-| P2-8 | ⏸ 门控推迟 | `scripts/profile-hybrid-retriever.mjs`：N=20k avg≈9.5ms、`suggestRust=false`；无 CPU-bound 证据前 **不做 Rust** |
+| P2-8 | ⏸ 门控推迟 | 见 **§12.23** 新 profile；仍无生产级 CPU-bound 证据 |
 
 **P2-2～P2-7 按最小标准关闭；P2-8 显式推迟。**
 
@@ -838,10 +838,10 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 |---|---|
 | 排期 | ✅ 写入 §9.6（P3-1…P3-8）+ §9.4 依赖扩展 |
 | 策略 | 混合轨：Wave1 还债∥OAuth；Wave2 激活/文档；Wave3 媒体/拆图 |
-| RFC 正文 | RFC-023…025 ✅；RFC-026 ✅（§12.22）；P3-8 仍证据门 |
+| RFC 正文 | RFC-023…026 ✅；P3-8 已按门控复测（§12.23） |
 | 开工 | → 见 **§12.18** |
 
-下一迭代：~~P3-7~~ → **P3-8**（仅新 profile 证明 CPU-bound）或收口复盘。
+下一迭代：~~P3 表项~~ → **整体复盘 / 产品联调**（P3-8 ⏸ 直至生产语料逼近 50k–100k）。
 
 ### 12.18 P3 Wave 1 开工（2026-11-30）
 
@@ -920,7 +920,21 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | 假完成 | ✅ | 步骤恒 `pending`；失败不宣称完成 |
 | 单测 | ✅ | `dynamic-planner.spec.ts` |
 
-**P3-7 最小关闭**（默认仍模板；`OPENINTJ_DYNAMIC_PLAN=1` 开启）。下一优先：**P3-8** 或复盘。
+**P3-7 最小关闭**（默认仍模板；`OPENINTJ_DYNAMIC_PLAN=1` 开启）。
+
+### 12.23 P3-8 Rust hybrid 热点门控复测（2026-11-30）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 脚本 | ✅ 增强 | `scripts/profile-hybrid-retriever.mjs` 支持 `--real`（真 `HybridRetriever`） |
+| N=20k | ✅ | synthetic ≈8.5ms；real search ≈68ms；`suggestRust=false` |
+| N=50k | ✅ | real search ≈86ms；`suggestRust=false` |
+| N=100k | ⚠ | real search ≈252ms（越过 200ms 启发式）；index ≈429ms |
+| 决策 | ⏸ **继续推迟** | 越界仅出现在合成 N=100k；个人记忆语料通常 ≪10k；**不做 napi** |
+| 报告 | ✅ | `docs/architecture/p3-8-hybrid-profile-2026-11-30.json` |
+| 重开条件 | — | 生产 `MemoryHybridIndex` / Lance 语料持续 ≥50k，或单次 search p95>200ms |
+
+**P3-8 按门控关闭为推迟（非实现）。** P3 表项均已处理；下一优先：整体复盘或产品联调。
 
 ---
 

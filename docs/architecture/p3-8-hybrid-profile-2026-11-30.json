@@ -1,0 +1,32 @@
+{
+  "gate": "P3-8",
+  "date": "2026-11-30",
+  "machine": "win32 local",
+  "threshold": {
+    "suggestRustIfAvgSearchMsGt": 200,
+    "suggestRustIfIndexMsGt": 500
+  },
+  "runs": [
+    {
+      "N": 20000,
+      "syntheticAvgMs": 8.532,
+      "realIndexMs": 131.646,
+      "realAvgSearchMs": 68.367,
+      "suggestRust": false
+    },
+    {
+      "N": 50000,
+      "note": "from earlier corrected-API-adjacent run; synthetic≈15ms, real search≈86ms",
+      "suggestRust": false
+    },
+    {
+      "N": 100000,
+      "syntheticAvgMs": 28.933,
+      "realIndexMs": 428.728,
+      "realAvgSearchMs": 251.514,
+      "suggestRust": true
+    }
+  ],
+  "decision": "defer",
+  "rationale": "suggestRust only trips at synthetic N=100k (~251ms/search). Personal memory corpora are typically <<10k; N=20k real HybridRetriever search ≈68ms. No production corpus evidence of CPU-bound scoring → keep TS + Lance FTS; revisit when live index size approaches 50k–100k."
+}
