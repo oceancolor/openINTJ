@@ -401,7 +401,7 @@ RFC 原文自述："系统目前是纯反应式的……**Personal Agent 的分�
 
 ---
 
-## 九、升级建议规划：P0 / P1 / P2 路线图
+## 九、升级建议规划：P0 / P1 / P2 / P3 路线图
 
 > 原则：**先堵漏，再补能力，最后追生态**。跳步会返工——例如不修二进制通道就加 `create_docx`，仍然是坏文件；不修执行闸门就开多 Agent，只会批量制造假完成。
 
@@ -438,26 +438,35 @@ RFC 原文自述："系统目前是纯反应式的……**Personal Agent 的分�
 
 ### 9.3 P2 — 生态与战略（预计 12 周以上，按战略价值排序）
 
-| # | 任务 | 说明 |
-|---|---|---|
-| P2-1 | **入站通道 + daemon 常驻** | 把"定时"变成真"常在线"；先做只读指令白名单，避免把命令面暴露公网 |
-| P2-2 | **身份从认人升级到鉴权上下文源** | RFC-020 遗留项：OAuth/账号上下文，接入企业权限源 |
-| P2-3 | **多 Agent 默认开 + LLM 动态拆图** | 对标豆包 5 Agent 并行；并发上限与深度可配置；先有 P0-1 闸门才开 |
-| P2-4 | **可信记忆激活决策门** | 给出误存率数据 + 人审台三端可用 + 激活时间表 |
-| P2-5 | **HTTP/SSE MCP transport + 凭据层** | 需新 RFC 反向决策 RFC-016；凭据走环境变量/密钥环，不落盘明文 |
-| P2-6 | **生视频 / 3D 生成** | 仿 `image.ts` 的 b64/URL 双形态 + 长任务轮询；`LlmClient` 显式声明 `generateVideo?/generate3D?`，不搞 duck typing |
-| P2-7 | **腾讯文档专用连接器** | 需 P2-5 完成后才可行；产物回执写 `ToolCallResult.evidence` 供闸门校验 |
-| P2-8 | **Rust 热点替换（可选）** | 仅在 profile 确认 hybrid retriever CPU bound 后做；TS 大脑 + Rust 肌肉 |
+| # | 任务 | 说明 | §12 状态 |
+|---|---|---|---|
+| P2-1 | **入站通道 + daemon 常驻** | 把"定时"变成真"常在线"；先做只读指令白名单，避免把命令面暴露公网 | ✅ §12.15 |
+| P2-2 | **身份从认人升级到鉴权上下文源** | RFC-020 遗留项：OAuth/账号上下文，接入企业权限源 | ✅ 骨架（共享密钥）；OAuth → **P3-3** |
+| P2-3 | **多 Agent 默认开 + LLM 动态拆图** | 对标豆包 5 Agent 并行；并发上限与深度可配置；先有 P0-1 闸门才开 | ✅ 默认开；动态拆图 → **P3-7** |
+| P2-4 | **可信记忆激活决策门** | 给出误存率数据 + 人审台三端可用 + 激活时间表 | ✅ 门控；真 auto-apply → **P3-4** |
+| P2-5 | **HTTP/SSE MCP transport + 凭据层** | 需新 RFC 反向决策 RFC-016；凭据走环境变量/密钥环，不落盘明文 | ✅ RFC-022 骨架；OAuth/密钥环 → **P3-3** |
+| P2-6 | **生视频 / 3D 生成** | 仿 `image.ts` 的 b64/URL 双形态 + 长任务轮询；`LlmClient` 显式声明 `generateVideo?/generate3D?`，不搞 duck typing | ✅ 契约；TokenHub 真调用 → **P3-6** |
+| P2-7 | **腾讯文档专用连接器** | 需 P2-5 完成后才可行；产物回执写 `ToolCallResult.evidence` 供闸门校验 | ✅ 骨架；live OAuth → **P3-5** |
+| P2-8 | **Rust 热点替换（可选）** | 仅在 profile 确认 hybrid retriever CPU bound 后做；TS 大脑 + Rust 肌肉 | ⏸ → **P3-8**（门控） |
 
 ### 9.4 改造顺序与依赖
 
 ```
 P0-1 执行闸门 ──┬──> P0-2 反馈信号 ──> P0-3 评测器 ──> 可信记忆可信度
-                └──> P2-3 多 Agent 默认开（之前绝不能开）
+                │                      └──> P3-2 200轮 A/B
+                └──> P2-3 多 Agent 默认开 ──> P3-7 动态拆图
+
+P0 FINDING 资产 ──> P3-1 回流/转绿
 
 P0-5 假文件兜底（成本最低，可最先做）──> P1-1 二进制通道 ──> P1-2 Office 工具 ──> P1-3 三端装配
 
-P0-6 CLI 断链 ──> P1-7 MCP 回灌 ──> P2-5 HTTP/OAuth ──> P2-7 腾讯文档
+P0-6 CLI 断链 ──> P1-7 MCP 回灌 ──> P2-5 HTTP MCP ──> P2-7 腾讯文档骨架
+                                      └──> P3-3 OAuth/AuthContext ──> P3-5 腾讯文档 live
+
+P2-2 API 令牌 ──> P3-3 OAuth/凭据环
+P2-4 门控 + 运营数据 ──> P3-4 auto-apply
+P2-6 契约 + TokenHub 开通 ──> P3-6 真视频/3D
+profile CPU-bound ──> P3-8 Rust（否则永不排期）
 
 P1-5 执行面 ──> 必须先完成 P0-4 安全 + 白名单修复，否则放大风险面
 ```
@@ -466,6 +475,57 @@ P1-5 执行面 ──> 必须先完成 P0-4 安全 + 白名单修复，否则放
 
 - 同样 10 个月，P0+P1 能把 openINTJ 从 **1.5/5 提到 3–4/5**，这是用户能感知的提升；Rust 全量重写带来的是 **0**。
 - 若目标是"快速做出带后端网站 / Office 文件 / 3D 游戏"，直接用具备 shell + 测试 + 浏览器验证回路的通用编码 Agent，比改造 openINTJ 短得多。
+- P3 默认 **混合轨**：Wave 1 并行还 P0 债 + 开 OAuth RFC；媒体与动态拆图靠后；不追平豆包 GUI/云端执行。
+
+### 9.6 P3 — 产品级后续与独立 RFC（2026-11-30 立项）
+
+> **策略**：轨 A 可靠性债 ∥ 轨 B 主权/凭据 → 轨 C 产品外推。P2 最小收口（§12.16）之后的正式排期；**本表立项，RFC 正文按门槛开写，避免空 RFC 膨胀**。
+
+| # | 任务 | 性质 | 依赖 | 验收（最小） | 预计 |
+|---|---|---|---|---|---|
+| P3-1 | **audit FINDING 资产回流** | 工程债 | 外部/历史 `audit-*.spec.ts` 或从 §11 报告重建最小子集 | 本仓可 `grep FINDING`；P0 类断言可跑；转绿或豁免有记录 | 1–2 周 |
+| P3-2 | **200 轮 classifier A/B 复测** | 工程债 | P0-2 信号映射 ✅；hy4/fixture 跑门 | 错判率 &lt;0.1；confidence 不饱和 1.0；报告入 `docs/` | 1 周（含跑批） |
+| P3-3 | **RFC-023 凭据环 + OAuth 上下文** | 独立 RFC | P2-2 共享密钥 ✅；RFC-022 phase 2 | `AuthContext`/`principalId` 贯通 grants/memory review；≥1 个 OAuth provider（设备码或授权码）；密钥不落盘明文 | 3–5 周 |
+| P3-4 | **记忆真 auto-apply 接线** | 数据门 | P2-4 门控 ✅；G-field `reviewed≥50` 或 RFC-021 复盘日届满 | `OPENINTJ_MEMORY_AUTO_APPLY` 在 writer 后真实 `approve` 白名单段；默认仍 shadow；有审计日志 | 1–2 周（门槛满足后） |
+| P3-5 | **RFC-024 腾讯文档 live** | 产品 | P3-3 + P2-7 骨架 | live list/get（或官方 MCP）成功；失败 fail-closed；evidence/`contentHash` 可供闸门 | 2–4 周 |
+| P3-6 | **RFC-025 TokenHub 生视频/3D** | 产品 | P2-6 契约 ✅；TokenHub 模型开通 | `HunyuanClient.generateVideo/3D` 真调用 + 轮询；三端可选用；无额度则 skip 门 | 2–3 周 |
+| P3-7 | **RFC-026 LLM 动态拆图** | 战略 | P2-3 默认开 ✅；P0-1 ✅；反向 RFC-007「首期不做」 | 规划器产出有界 DAG → TaskPool/subagent；深度/并发仍受 env 帽；假完成回归不回潮 | 4–6 周 |
+| P3-8 | **Rust hybrid 热点（可选）** | 门控 | 新 profile 证明 CPU-bound（现网 `suggestRust=false`） | 仅 napi 热循环；否则保持 ⏸ | 按需 |
+
+#### 波次（时间盒）
+
+| 波次 | 窗口 | 并行项 | 说明 |
+|---|---|---|---|
+| Wave 1 | W1–W4 | P3-1 ∥ P3-2 ∥ 启动 P3-3（RFC-023） | 还债 + 凭据环开写 |
+| Wave 2 | W4–W8 | P3-4（仅 G-field 过门）+ P3-5（阻塞于 P3-3） | 记忆激活 + 腾讯文档 live |
+| Wave 3 | W8+ | P3-6、P3-7；P3-8 仅新证据 | 媒体与动态拆图 |
+
+```
+Wave1:  P3-1 ──> P3-2
+        P3-3 ─────────────┐
+Wave2:  P3-4 (数据门)      ├──> P3-5
+Wave3:  P3-3 ──> P3-6
+        P3-2 ──> P3-7
+        profile ──> P3-8（可选）
+```
+
+#### 何时开写 RFC 正文
+
+| RFC | 触发门槛 |
+|---|---|
+| RFC-023 | Wave 1 开工即起草（P3-3） |
+| RFC-024 | P3-3 有可演示的 OAuth/`AuthContext` 后 |
+| RFC-025 | TokenHub 控制台已开通对应视频/3D 模型 |
+| RFC-026 | Wave 3 开工前；须显式反向 RFC-007 动态拆图非目标 |
+
+#### 明确不进 P3 必做
+
+- 追平豆包 GUI / 云端执行（见 §十）
+- 全量 Rust 重写
+- 无 G-field 数据时强开 auto-apply
+- 无 TokenHub 视频/3D 产品开通时假装 live 成功
+
+**P3 完成标志**：P3-1/P3-2 关闭 P0 尾巴；P3-3 后至少一条企业/云端只读路径（文档或 MCP）可鉴权访问；P3-4 仅在过门后启用且默认可关；P3-6/P3-7 有独立 RFC 与 skip 门，不阻塞主权主线。
 
 ---
 
@@ -770,7 +830,18 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 
 **P2-2～P2-7 按最小标准关闭；P2-8 显式推迟。**
 
-**仍开放（非本批）**：OAuth 企业鉴权；LLM 动态拆图；G-field 运营数据达标后的真 auto-apply 接线；TokenHub 真视频/3D；腾讯文档 live OAuth；Rust napi；200 轮 A/B；audit FINDING。
+**产品级后续已立项**：见 **§9.6 P3**（不再散落「仍开放」而无排期）。
+
+### 12.17 P3 / 后续独立 RFC 排期立项（2026-11-30）
+
+| 项 | 结果 |
+|---|---|
+| 排期 | ✅ 写入 §9.6（P3-1…P3-8）+ §9.4 依赖扩展 |
+| 策略 | 混合轨：Wave1 还债∥OAuth；Wave2 激活/文档；Wave3 媒体/拆图 |
+| RFC 正文 | ⏸ 按 §9.6「何时开写」门槛再写；本批不建空 RFC 文件 |
+| 开工 | ⏸ 排期已立项，**代码尚未开工** |
+
+下一迭代默认入口：**P3-1 ∥ P3-2 ∥ RFC-023 起草（P3-3）**。
 
 ---
 
