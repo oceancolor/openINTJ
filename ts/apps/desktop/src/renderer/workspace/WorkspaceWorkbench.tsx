@@ -57,6 +57,7 @@ export const WorkspaceWorkbench: React.FC<{
         </span>
         {pathMenu ? (
           <>
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: path-menu dismiss overlay; Escape closes via menu focus elsewhere */}
             <div
               className="fixed inset-0 z-40"
               onClick={() => setPathMenu(null)}

@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { ToolHandler } from "@openintj/core";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
+import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import ExcelJS from "exceljs";
 import PptxGenJS from "pptxgenjs";
 import { resolveInRoot } from "./workspace-tools.js";

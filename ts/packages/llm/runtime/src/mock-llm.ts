@@ -50,10 +50,7 @@ export class MockLlmClient implements LlmClient {
     return { mimeType: "video/mp4", bytes: body, jobId: "mock-video-job" };
   }
 
-  async generate3D(
-    prompt: string,
-    _opts?: MediaGenerationOptions,
-  ): Promise<MediaGenerationResult> {
+  async generate3D(prompt: string, _opts?: MediaGenerationOptions): Promise<MediaGenerationResult> {
     const body = new TextEncoder().encode(`[mock-3d] ${prompt.slice(0, 80)}`);
     return { mimeType: "model/gltf-binary", bytes: body, jobId: "mock-3d-job" };
   }

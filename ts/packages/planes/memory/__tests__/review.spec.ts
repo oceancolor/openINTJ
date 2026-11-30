@@ -1,18 +1,18 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { InMemoryVectorStore } from "@openintj/storage-lance";
+import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  type CanonicalMemoryRepository,
   CandidateReviewError,
+  type CanonicalMemoryRepository,
   PersistentMemoryStore,
   ShadowWriterPipeline,
+  type WriterInput,
   buildCanonicalValidationContext,
   createFixtureWriter,
   hashEvidenceText,
-  type WriterInput,
 } from "../src/index.js";
 
 const dirs: string[] = [];
@@ -20,7 +20,10 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-const setup = async (): Promise<{ canonical: CanonicalMemoryRepository; store: PersistentMemoryStore }> => {
+const setup = async (): Promise<{
+  canonical: CanonicalMemoryRepository;
+  store: PersistentMemoryStore;
+}> => {
   const dir = mkdtempSync(join(tmpdir(), "openintj-g52-"));
   dirs.push(dir);
   const canonical = new SqliteCanonicalMemoryStore(
@@ -91,10 +94,14 @@ describe("G5.2 候选审核台后端 (F14/approve)", () => {
     expect(applied.fragmentId).toBeTruthy();
 
     const records = await canonical.listRecords();
-    expect(records.some((r) => r.state === "active" && r.content === "项目截止日是周五")).toBe(true);
+    expect(records.some((r) => r.state === "active" && r.content === "项目截止日是周五")).toBe(
+      true,
+    );
     expect((await canonical.candidateOutcome(candidateId))?.status).toBe("applied");
 
-    await expect(store.reviewMemoryCandidate(candidateId, "approve", "user-1")).rejects.toMatchObject({
+    await expect(
+      store.reviewMemoryCandidate(candidateId, "approve", "user-1"),
+    ).rejects.toMatchObject({
       code: "candidate_not_reviewable",
     });
     await store.close();
@@ -114,7 +121,11 @@ describe("G5.2 候选审核台后端 (F14/approve)", () => {
     const { canonical, store } = await setup();
     await shadowOnce(canonical, "记住：截止日是周五", "c3");
     const [first] = await store.listMemoryCandidates({ status: "shadow_only" });
-    const { fragmentId } = await store.reviewMemoryCandidate(first!.candidateId, "approve", "user-1");
+    const { fragmentId } = await store.reviewMemoryCandidate(
+      first!.candidateId,
+      "approve",
+      "user-1",
+    );
     const target = await canonical.getRecord(fragmentId!);
     expect(target?.revision).toBe(1);
 
@@ -146,7 +157,13 @@ describe("G5.2 候选审核台后端 (F14/approve)", () => {
 
     // 漂移场景：目标被其他路径改过（revision 前进），旧候选 approve 应冲突且不生效。
     const active = after.find((r) => r.state === "active")!;
-    const stale = { ...manual, candidateId: "cand_manual_stale", content: "截止日改为周三", targetRecordId: active.fragmentId, expectedRevision: 1 };
+    const stale = {
+      ...manual,
+      candidateId: "cand_manual_stale",
+      content: "截止日改为周三",
+      targetRecordId: active.fragmentId,
+      expectedRevision: 1,
+    };
     await store.correctMemory(active.fragmentId, "截止日改为周二", {});
     await canonical.upsertCandidateOutcomes([
       {
@@ -158,7 +175,9 @@ describe("G5.2 候选审核台后端 (F14/approve)", () => {
         updatedAt: Date.now(),
       },
     ]);
-    await expect(store.reviewMemoryCandidate(stale.candidateId, "approve", "user-1")).rejects.toMatchObject({
+    await expect(
+      store.reviewMemoryCandidate(stale.candidateId, "approve", "user-1"),
+    ).rejects.toMatchObject({
       code: "candidate_revision_conflict",
     });
     expect((await canonical.candidateOutcome(stale.candidateId))?.status).toBe("shadow_only");
@@ -169,7 +188,11 @@ describe("G5.2 候选审核台后端 (F14/approve)", () => {
     const { canonical, store } = await setup();
     await shadowOnce(canonical, "记住：临时口令贴在显示器上", "c4");
     const [first] = await store.listMemoryCandidates({ status: "shadow_only" });
-    const { fragmentId } = await store.reviewMemoryCandidate(first!.candidateId, "approve", "user-1");
+    const { fragmentId } = await store.reviewMemoryCandidate(
+      first!.candidateId,
+      "approve",
+      "user-1",
+    );
     const epochBefore = await canonical.memoryEpoch();
 
     const retract = {

@@ -28,11 +28,7 @@ export interface FinalizedTurn {
 }
 
 export interface TurnCoordinator {
-  commitTurn(
-    journal: Journal,
-    ctx: JournalTurnContext,
-    turn: FinalizedTurn,
-  ): HostTurnCommitReceipt;
+  commitTurn(journal: Journal, ctx: JournalTurnContext, turn: FinalizedTurn): HostTurnCommitReceipt;
 }
 
 export const createTurnCoordinator = (): TurnCoordinator => ({

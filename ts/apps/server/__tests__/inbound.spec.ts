@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { assembleServerAgent } from "../src/agent.js";
 import {
-  assertInboundBindSafe,
   INBOUND_TOKEN_ENV,
+  assertInboundBindSafe,
   isLoopbackHost,
   resolveInboundToken,
 } from "../src/inbound.js";

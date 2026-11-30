@@ -21,17 +21,26 @@ describe("Hy4 reasoning token helpers", () => {
     expect(resolveHunyuanMaxTokens({ model: "hy4", requested: 1024 })).toBe(
       HUNYUAN_REASONING_MAX_TOKEN_FLOOR,
     );
-    expect(resolveHunyuanMaxTokens({ model: "private-chat-deployment", requested: 1024 })).toBe(1024);
+    expect(resolveHunyuanMaxTokens({ model: "private-chat-deployment", requested: 1024 })).toBe(
+      1024,
+    );
     expect(resolveHunyuanTimeoutMs({ model: "hy4", requested: 60_000 })).toBe(
       HUNYUAN_REASONING_TIMEOUT_MS_FLOOR,
     );
-    expect(resolveHunyuanTimeoutMs({ model: "private-chat-deployment", requested: 60_000 })).toBe(60_000);
+    expect(resolveHunyuanTimeoutMs({ model: "private-chat-deployment", requested: 60_000 })).toBe(
+      60_000,
+    );
   });
 
   it("joins content parts and ignores null content", () => {
     expect(extractAssistantText({ content: null, reasoning_content: "think" })).toBe("");
     expect(
-      extractAssistantText({ content: [{ type: "text", text: "A" }, { type: "text", text: "B" }] }),
+      extractAssistantText({
+        content: [
+          { type: "text", text: "A" },
+          { type: "text", text: "B" },
+        ],
+      }),
     ).toBe("AB");
   });
 });
@@ -169,7 +178,9 @@ describe("HunyuanClient (live mode with fetch mock)", () => {
           );
         })) as typeof fetch;
       const pending = expect(
-        new HunyuanClient({ apiKey: "k", timeoutMs: 60_000 }).chat([{ role: "user", content: "x" }]),
+        new HunyuanClient({ apiKey: "k", timeoutMs: 60_000 }).chat([
+          { role: "user", content: "x" },
+        ]),
       ).rejects.toMatchObject({ code: "TIMEOUT" });
       await vi.advanceTimersByTimeAsync(60_000);
       expect(aborted).toBe(false);
@@ -295,7 +306,9 @@ describe("HunyuanClient (live mode with fetch mock)", () => {
       }
       return new Response(
         JSON.stringify({
-          choices: [{ finish_reason: "stop", message: { role: "assistant", content: "FINAL: 好" } }],
+          choices: [
+            { finish_reason: "stop", message: { role: "assistant", content: "FINAL: 好" } },
+          ],
         }),
         { status: 200 },
       );
@@ -322,7 +335,7 @@ describe("HunyuanClient (live mode with fetch mock)", () => {
                 tool_calls: [
                   {
                     type: "function",
-                    function: { name: "search", arguments: "{\"query\":\"贵州门票\"}" },
+                    function: { name: "search", arguments: '{"query":"贵州门票"}' },
                   },
                 ],
               },
@@ -498,7 +511,10 @@ describe("HunyuanClient (live mode with fetch mock)", () => {
       const href = String(url);
       if (href.includes("wand/hunyuan-image")) {
         expect(href).toMatch(/\/wand\/hunyuan-image\/v3-generation$/);
-        const body = JSON.parse((init as { body: string }).body) as { model: string; prompt: string };
+        const body = JSON.parse((init as { body: string }).body) as {
+          model: string;
+          prompt: string;
+        };
         expect(body.model).toBe("hy-image-v3");
         expect(body.prompt).toContain("大厂病封面");
         return new Response(JSON.stringify({ data: [{ url: "https://img.example/cover.png" }] }), {

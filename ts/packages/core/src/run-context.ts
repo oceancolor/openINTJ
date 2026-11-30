@@ -84,5 +84,6 @@ export const childRunContext = (
   });
 
 /** Structured scope key (no string-concat ambiguity across id boundaries). */
-export const runScopeKey = (ctx: Pick<RunContext, "principalId" | "workspaceId" | "taskId" | "conversationId">): string =>
-  JSON.stringify([ctx.principalId, ctx.workspaceId, ctx.taskId, ctx.conversationId]);
+export const runScopeKey = (
+  ctx: Pick<RunContext, "principalId" | "workspaceId" | "taskId" | "conversationId">,
+): string => JSON.stringify([ctx.principalId, ctx.workspaceId, ctx.taskId, ctx.conversationId]);

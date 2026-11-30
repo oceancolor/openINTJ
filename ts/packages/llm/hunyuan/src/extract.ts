@@ -40,7 +40,11 @@ export const extractToolCallsText = (message: unknown): string => {
   const lines: string[] = [];
   for (const call of calls) {
     if (!call || typeof call !== "object") continue;
-    const fn = (call as { function?: { name?: unknown; arguments?: unknown }; name?: unknown; arguments?: unknown });
+    const fn = call as {
+      function?: { name?: unknown; arguments?: unknown };
+      name?: unknown;
+      arguments?: unknown;
+    };
     const name =
       typeof fn.function?.name === "string"
         ? fn.function.name
@@ -49,8 +53,7 @@ export const extractToolCallsText = (message: unknown): string => {
           : undefined;
     if (!name) continue;
     const rawArgs = fn.function?.arguments ?? fn.arguments;
-    const args =
-      typeof rawArgs === "string" ? rawArgs : rawArgs ? JSON.stringify(rawArgs) : "{}";
+    const args = typeof rawArgs === "string" ? rawArgs : rawArgs ? JSON.stringify(rawArgs) : "{}";
     lines.push(`Action: ${name}`, `Action-Input: ${args}`);
   }
   return lines.join("\n");

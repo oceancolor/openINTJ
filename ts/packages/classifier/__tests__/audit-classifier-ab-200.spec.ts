@@ -112,7 +112,7 @@ const TOPICS = [
 ] as const;
 
 /** Deterministic 200 samples (6 types × patterns cycled with topics). */
-export const buildAb200Fixture = (): Sample[] => {
+const buildAb200Fixture = (): Sample[] => {
   const out: Sample[] = [];
   let i = 0;
   while (out.length < 200) {

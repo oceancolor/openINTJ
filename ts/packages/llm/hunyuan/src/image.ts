@@ -110,7 +110,9 @@ export const generateHunyuanImage = async (opts: {
         url: "",
         bytes,
         mimeType: "image/png",
-        ...(parsed.data?.[0]?.revised_prompt ? { revisedPrompt: parsed.data[0].revised_prompt } : {}),
+        ...(parsed.data?.[0]?.revised_prompt
+          ? { revisedPrompt: parsed.data[0].revised_prompt }
+          : {}),
       };
     }
     const url = parseImageUrl(parsed);

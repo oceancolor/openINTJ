@@ -393,12 +393,10 @@ describe("RFC-021 F01 commitHostTurn (T01/T02)", () => {
     expect(commitHostTurn(journal, c, input).outcome).toBe("committed");
     const countAfterCommit = journal.list(cid).length;
     expect(commitHostTurn(journal, c, input).outcome).toBe("replayed");
-    expect(
-      commitHostTurn(journal, c, { ...input, assistantContent: "rewritten" }).outcome,
-    ).toBe("conflict");
-    expect(
-      commitHostTurn(journal, c, { ...input, endStatus: "failed" }).outcome,
-    ).toBe("conflict");
+    expect(commitHostTurn(journal, c, { ...input, assistantContent: "rewritten" }).outcome).toBe(
+      "conflict",
+    );
+    expect(commitHostTurn(journal, c, { ...input, endStatus: "failed" }).outcome).toBe("conflict");
     expect(journal.list(cid).length).toBe(countAfterCommit);
   });
 

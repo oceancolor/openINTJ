@@ -61,7 +61,10 @@ describe("G5.5 InternalizationManager × profile ledger", () => {
 
     mgr.approve(proposal.proposalId);
     expect(fake.assertions).toHaveLength(1);
-    expect(fake.assertions[0]).toMatchObject({ targetField: "preferences.pat_tea", value: "喜欢喝茶" });
+    expect(fake.assertions[0]).toMatchObject({
+      targetField: "preferences.pat_tea",
+      value: "喜欢喝茶",
+    });
     expect(mgr.snapshot().preferences).toEqual({ pat_tea: "喜欢喝茶" });
     expect(mgr.personaSystemPrompt()).toContain("喜欢喝茶");
   });
@@ -104,7 +107,12 @@ describe("G5.5 InternalizationManager × profile ledger", () => {
 
     // 模拟重启：新 manager 只拿到持久化的 proposals/persona，账本仍在。
     const mgr2 = new InternalizationManager({}, { ledger: fake.port });
-    mgr2.restoreState(mgr1.listProposals(), { preferences: {}, phrases: {}, habits: {}, context: {} });
+    mgr2.restoreState(mgr1.listProposals(), {
+      preferences: {},
+      phrases: {},
+      habits: {},
+      context: {},
+    });
     expect(mgr2.snapshot().preferences).toEqual({ pat_tea: "喜欢喝茶" });
 
     mgr2.revoke(proposal.proposalId);
@@ -146,7 +154,11 @@ describe("G5.5 createProfileLedgerPort 字段映射", () => {
       dormantEntries: () => entries,
     });
 
-    port.applyAssertion({ targetField: "phrases.morning", value: "早上好先喝水", provenance: "p1" });
+    port.applyAssertion({
+      targetField: "phrases.morning",
+      value: "早上好先喝水",
+      provenance: "p1",
+    });
     port.applyAssertion({ targetField: "context.city", value: "在成都", provenance: "p2" });
     expect(entries.map((e) => `${e.section}:${e.key}`)).toEqual(["habits:morning", "notes:city"]);
     // 投影还原用 provenance 里的原始 targetField，不受 section 映射影响。

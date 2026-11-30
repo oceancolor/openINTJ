@@ -111,7 +111,12 @@ describe("artifact fallback", () => {
       expect(doc.params["body"]).toEqual(["标题", "第一段。"]);
     }
 
-    const slide = resolveHostArtifactFallback("请做一份带封面的幻灯片", "task-2", "要点A\n要点B", has);
+    const slide = resolveHostArtifactFallback(
+      "请做一份带封面的幻灯片",
+      "task-2",
+      "要点A\n要点B",
+      has,
+    );
     expect(slide.kind).toBe("office");
     if (slide.kind === "office") {
       expect(slide.tool).toBe("create_pptx");

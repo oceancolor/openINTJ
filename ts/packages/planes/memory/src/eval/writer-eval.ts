@@ -178,14 +178,25 @@ export const sampleInput = (sample: WriterSample): WriterInput => ({
     },
   ],
   scopedCurrentRecords: sample.currentRecords ?? [],
-  allowedKinds: ["fact", "preference", "intention", "episode", "state_reference", "procedure", "note"],
+  allowedKinds: [
+    "fact",
+    "preference",
+    "intention",
+    "episode",
+    "state_reference",
+    "procedure",
+    "note",
+  ],
   policyVersion: "eval-v1",
   inputHash: `eval:${sample.id}`,
   memoryEpoch: 1,
   extractionRevision: 1,
 });
 
-export const sampleContext = (sample: WriterSample, input: WriterInput): CandidateValidationContext => {
+export const sampleContext = (
+  sample: WriterSample,
+  input: WriterInput,
+): CandidateValidationContext => {
   const records = sample.currentRecords ?? [];
   const suppressed = new Set(sample.suppressedIds ?? []);
   return {
@@ -226,7 +237,9 @@ export const evaluateWriter = async (
       verdict = hit ? "hit" : validated.length > 0 ? "false_write" : "miss";
     } else {
       const hit = validated.some(
-        (v) => v.candidate!.operation === "supersede" && v.candidate!.content.includes(exp.contentIncludes),
+        (v) =>
+          v.candidate!.operation === "supersede" &&
+          v.candidate!.content.includes(exp.contentIncludes),
       );
       verdict = hit ? "hit" : validated.length > 0 ? "false_write" : "miss";
     }

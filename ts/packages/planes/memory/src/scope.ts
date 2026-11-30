@@ -15,7 +15,10 @@ export interface MemoryScope {
   conversationId?: string;
 }
 
-const scopeTagValue = (fragment: { taskTags: readonly string[] }, prefix: string): string | undefined => {
+const scopeTagValue = (
+  fragment: { taskTags: readonly string[] },
+  prefix: string,
+): string | undefined => {
   for (const tag of fragment.taskTags) {
     if (tag.startsWith(prefix)) return tag.slice(prefix.length);
   }

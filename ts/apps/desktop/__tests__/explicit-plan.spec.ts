@@ -11,7 +11,11 @@ import {
 const GOOD_JSON = JSON.stringify({
   goal: "做一份贵州7日自驾游计划",
   steps: [
-    { title: "确定逐日路线与驾驶里程", acceptance: "7 天路线表完整且每日里程 ≤ 350km", dependencies: [] },
+    {
+      title: "确定逐日路线与驾驶里程",
+      acceptance: "7 天路线表完整且每日里程 ≤ 350km",
+      dependencies: [],
+    },
     { title: "筛选并预订每晚住宿", acceptance: "7 晚住宿清单含价格与取消政策", dependencies: [1] },
     { title: "汇总预算与备选方案", acceptance: "总预算表与雨天备选齐全", dependencies: [1, 2] },
   ],
@@ -47,7 +51,9 @@ describe("parseExplicitPlan", () => {
         JSON.stringify({ goal: "x", steps: [{ title: "分析需求", acceptance: "好" }] }),
       ),
     ).toBeNull();
-    expect(parseExplicitPlan(JSON.stringify({ steps: [{ title: "a" }, { title: "b" }] }))).toBeNull();
+    expect(
+      parseExplicitPlan(JSON.stringify({ steps: [{ title: "a" }, { title: "b" }] })),
+    ).toBeNull();
   });
 
   it("缺验收时填默认可核对标准，超 7 步截断", () => {
@@ -81,9 +87,9 @@ describe("shouldBuildExplicitPlan（门控）", () => {
     expect(
       shouldBuildExplicitPlan({ ...base, orchestrationMode: "taskpool", routedTaskType: "other" }),
     ).toBe(true);
-    expect(shouldBuildExplicitPlan({ ...base, routedTaskType: "planning", isPreflight: true })).toBe(
-      false,
-    );
+    expect(
+      shouldBuildExplicitPlan({ ...base, routedTaskType: "planning", isPreflight: true }),
+    ).toBe(false);
     expect(shouldBuildExplicitPlan({ ...base, routedTaskType: "planning", isClarify: true })).toBe(
       false,
     );
@@ -95,7 +101,10 @@ describe("shouldBuildExplicitPlan（门控）", () => {
 
 describe("buildExplicitPlan", () => {
   it("LLM 输出合格 → 返回计划", async () => {
-    const plan = await buildExplicitPlan({ llm: llmReturning(GOOD_JSON), query: "做贵州7日游计划" });
+    const plan = await buildExplicitPlan({
+      llm: llmReturning(GOOD_JSON),
+      query: "做贵州7日游计划",
+    });
     expect(plan?.steps).toHaveLength(3);
   });
 
@@ -108,7 +117,9 @@ describe("buildExplicitPlan", () => {
       getStatus: () => ({ provider: "t", model: "t", ready: true }),
     } as unknown as LlmClient;
     expect(await buildExplicitPlan({ llm: throwing, query: "x".repeat(20) })).toBeNull();
-    expect(await buildExplicitPlan({ llm: llmReturning("胡言乱语"), query: "x".repeat(20) })).toBeNull();
+    expect(
+      await buildExplicitPlan({ llm: llmReturning("胡言乱语"), query: "x".repeat(20) }),
+    ).toBeNull();
   });
 });
 

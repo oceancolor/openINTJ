@@ -9,7 +9,10 @@ import type { MemoryFragment } from "@openintj/core";
  */
 export type ValidityState = "valid" | "expired" | "superseded";
 
-export const validityOf = (f: MemoryFragment, nowSec: number = Date.now() / 1000): ValidityState => {
+export const validityOf = (
+  f: MemoryFragment,
+  nowSec: number = Date.now() / 1000,
+): ValidityState => {
   if (f.supersededBy) return "superseded";
   if (f.validUntil !== undefined && nowSec > f.validUntil) return "expired";
   return "valid";

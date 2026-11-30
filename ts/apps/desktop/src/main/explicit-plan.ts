@@ -182,4 +182,3 @@ export const serializePlanForClient = (plan: {
     acceptance: s.acceptance,
   })),
 });
-

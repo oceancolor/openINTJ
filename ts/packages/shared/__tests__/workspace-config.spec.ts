@@ -7,9 +7,9 @@ describe("isCommandExecutionAvailable", () => {
       isCommandExecutionAvailable({ enableCommands: false, allowedCommands: ["python"] }),
     ).toBe(false);
     expect(isCommandExecutionAvailable({ enableCommands: true, allowedCommands: [] })).toBe(false);
-    expect(
-      isCommandExecutionAvailable({ enableCommands: true, allowedCommands: ["python"] }),
-    ).toBe(true);
+    expect(isCommandExecutionAvailable({ enableCommands: true, allowedCommands: ["python"] })).toBe(
+      true,
+    );
   });
 });
 

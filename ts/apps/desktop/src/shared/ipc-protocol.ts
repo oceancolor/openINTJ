@@ -450,9 +450,7 @@ export const ChatResponseSchema = z.object({
     .object({
       goal: z.string(),
       source: z.string(),
-      steps: z.array(
-        z.object({ id: z.string(), title: z.string(), acceptance: z.string() }),
-      ),
+      steps: z.array(z.object({ id: z.string(), title: z.string(), acceptance: z.string() })),
     })
     .optional(),
   command: z

@@ -483,7 +483,10 @@ export const buildApp = (agent: ServerAgent): Hono => {
       return c.json(status);
     } catch (error) {
       return c.json(
-        { error: "memory_status_unavailable", message: error instanceof Error ? error.message : String(error) },
+        {
+          error: "memory_status_unavailable",
+          message: error instanceof Error ? error.message : String(error),
+        },
         503,
       );
     }
@@ -809,9 +812,7 @@ export const buildApp = (agent: ServerAgent): Hono => {
       );
     }
   });
-  inbound.get("/schedules", (c) =>
-    c.json({ surface: "inbound-v1", jobs: agent.scheduler.list() }),
-  );
+  inbound.get("/schedules", (c) => c.json({ surface: "inbound-v1", jobs: agent.scheduler.list() }));
   inbound.all("/*", (c) =>
     c.json(
       {

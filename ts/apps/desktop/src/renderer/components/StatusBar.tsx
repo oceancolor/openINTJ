@@ -68,9 +68,7 @@ export const StatusBar: React.FC<{ status: StatusSnapshot | undefined }> = ({ st
       {status.dormant ? (
         <span className="text-muted">
           Dormant:{" "}
-          <span
-            className={status.dormant.pendingProposals > 0 ? "text-ambertext" : "text-muted"}
-          >
+          <span className={status.dormant.pendingProposals > 0 ? "text-ambertext" : "text-muted"}>
             {status.dormant.passiveSize} ev / {status.dormant.pendingProposals} 待审
           </span>
         </span>

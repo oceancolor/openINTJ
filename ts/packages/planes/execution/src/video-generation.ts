@@ -53,10 +53,7 @@ export const fulfillVideoGeneration = async (opts: {
   if (typeof opts.llm.generateVideo !== "function") {
     throw new Error("LLM provider does not implement generateVideo");
   }
-  return opts.llm.generateVideo(
-    opts.prompt,
-    opts.signal ? { signal: opts.signal } : undefined,
-  );
+  return opts.llm.generateVideo(opts.prompt, opts.signal ? { signal: opts.signal } : undefined);
 };
 
 /** Call explicit LlmClient.generate3D — no duck typing. */
@@ -68,8 +65,5 @@ export const fulfill3DGeneration = async (opts: {
   if (typeof opts.llm.generate3D !== "function") {
     throw new Error("LLM provider does not implement generate3D");
   }
-  return opts.llm.generate3D(
-    opts.prompt,
-    opts.signal ? { signal: opts.signal } : undefined,
-  );
+  return opts.llm.generate3D(opts.prompt, opts.signal ? { signal: opts.signal } : undefined);
 };

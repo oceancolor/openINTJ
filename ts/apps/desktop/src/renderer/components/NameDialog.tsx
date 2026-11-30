@@ -37,6 +37,7 @@ export const NameDialog: React.FC<{
         if (event.key === "Escape") props.onCancel();
       }}
     >
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: stopPropagation only; Escape handled on overlay/input */}
       <div
         className="w-[22rem] rounded-2xl border border-line bg-white p-4 shadow-pop"
         onClick={(event) => event.stopPropagation()}

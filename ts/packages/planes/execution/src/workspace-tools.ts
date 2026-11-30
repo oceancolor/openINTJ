@@ -160,8 +160,7 @@ export const createWorkspaceTools = (opts: WorkspaceToolsOpts): WorkspaceTools =
     let effectivePath = path;
     if (OFFICE_EXT.test(path)) {
       effectivePath = path.replace(OFFICE_EXT, ".md");
-      const banner =
-        "> 当前无法生成原生 Office 二进制，已降级为 Markdown。\n\n";
+      const banner = "> 当前无法生成原生 Office 二进制，已降级为 Markdown。\n\n";
       if (!content.startsWith("> 当前无法生成原生 Office")) {
         content = `${banner}${content}`;
       }

@@ -160,10 +160,7 @@ describe("RFC-021 F02 run ownership (T03/T04)", () => {
     const hooks = new HookBus({ logger: silent });
     const seen = new Map<string, { steer: unknown[]; inject: unknown[] }>();
 
-    const makeHandle = (
-      id: string,
-      gate?: Promise<void>,
-    ): ReturnType<typeof createAgentHandle> => {
+    const makeHandle = (id: string, gate?: Promise<void>): ReturnType<typeof createAgentHandle> => {
       const record = { steer: [] as unknown[], inject: [] as unknown[] };
       seen.set(id, record);
       let emits = 0;
@@ -277,7 +274,8 @@ describe("RFC-021 F02 run ownership (T03/T04)", () => {
   });
 });
 
-describe("Hook rewrite drives the loop", () => {  it("tao.beforeThink replace() changes the query used to build messages", async () => {
+describe("Hook rewrite drives the loop", () => {
+  it("tao.beforeThink replace() changes the query used to build messages", async () => {
     const hooks = new HookBus({ logger: silent });
     hooks.on("tao.beforeThink", (ctx) => {
       ctx.replace({ ...ctx.payload, query: "rewritten-query" });

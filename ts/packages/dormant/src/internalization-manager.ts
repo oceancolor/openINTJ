@@ -31,7 +31,9 @@ export interface PersonaLedgerPort {
    * 被用户显式层遮蔽等账本规则拒绝时返回 undefined（提议仍记 applied，
    * 但投影不会显示该字段——用户值优先）。
    */
-  applyAssertion(input: { targetField: string; value: string; provenance: string }): string | undefined;
+  applyAssertion(input: { targetField: string; value: string; provenance: string }):
+    | string
+    | undefined;
   /** 撤销指定断言层（只撤该层，不影响其他来源）。 */
   revokeAssertion(assertionId: string): boolean;
   /** 登记字段抑制：该字段不再被推断提议（防撤销后回潮）。 */
@@ -216,9 +218,7 @@ export class InternalizationManager {
     // 再以账本 live 集重投影。按 targetField 从 live 集定位断言 id，
     // 不依赖内存映射，重启后撤销同样有效。
     if (this.opts.ledger) {
-      const live = this.opts.ledger
-        .liveAssertions()
-        .filter((a) => a.targetField === p.targetField);
+      const live = this.opts.ledger.liveAssertions().filter((a) => a.targetField === p.targetField);
       for (const assertion of live) this.opts.ledger.revokeAssertion(assertion.assertionId);
       this.opts.ledger.dismissField(p.targetField);
       this.syncPersonaFromLedger();

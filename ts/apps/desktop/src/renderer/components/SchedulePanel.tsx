@@ -195,7 +195,9 @@ export const SchedulePanel: React.FC = () => {
                   {describeTrigger(job.trigger)}
                 </span>
                 {job.lastStatus === "failed" ? (
-                  <span className="px-1 rounded bg-[#f8e9e4] text-[10px] text-signaldeep">失败</span>
+                  <span className="px-1 rounded bg-[#f8e9e4] text-[10px] text-signaldeep">
+                    失败
+                  </span>
                 ) : job.lastStatus === "completed" ? (
                   <span className="px-1 rounded bg-mossmist text-[10px] text-moss">完成</span>
                 ) : null}

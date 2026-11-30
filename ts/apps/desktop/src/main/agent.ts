@@ -29,12 +29,12 @@ import {
   type LlmClient,
   ReactStateMachine,
   type RunContext,
-  childRunContext,
   type SlashCommandRegistry,
   TaoLoop,
   TaskType,
   type TaskTypeType,
   attachProductTraitSignals,
+  childRunContext,
   createAgentHandle,
   createBuiltinSlashCommands,
   createInMemoryJournal,
@@ -99,9 +99,11 @@ import {
   type CandidateOutcomeRecord,
   ContextEngine,
   MemoryPlane,
+  type MemoryScope,
   type PersistenceMode,
   type PersistentMemoryStore,
   ShadowWriterPipeline,
+  type WriterInput,
   buildCanonicalValidationContext,
   buildScopedRecordSnapshots,
   createFixtureWriter,
@@ -110,8 +112,6 @@ import {
   fragmentsToRanked,
   hashEvidenceText,
   isFragmentVisibleToScope,
-  type MemoryScope,
-  type WriterInput,
   scopeFromContextTags,
 } from "@openintj/plane-memory";
 import { InMemoryProfileStore, JsonProfileStore, ProfileService } from "@openintj/profile";
@@ -828,7 +828,10 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
         const scope = scopeFromContextTags(tags);
         // writer 的眼睛：作用域内 active 记录快照（缺了它 writer 永远
         // 提不出 supersede，纠正类输入只会被当 add 重复提名）。
-        const scopedCurrentRecords = await buildScopedRecordSnapshots(persistentStore.canonical!, scope);
+        const scopedCurrentRecords = await buildScopedRecordSnapshots(
+          persistentStore.canonical!,
+          scope,
+        );
         const input: WriterInput = {
           committedTurnRef: commitId,
           evidence: [
@@ -885,7 +888,10 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
   // A1.3 opt-in：OPENINTJ_LOOP_HYBRID=1 时主循环检索改走 session 级增量 HybridRetriever。
   const loopHybrid = process.env["OPENINTJ_LOOP_HYBRID"] === "1";
   const candidateRetrieve = loopHybrid
-    ? async (query: string, ro: { topK?: number; taskType?: TaskTypeType; scope?: MemoryScope }) => {
+    ? async (
+        query: string,
+        ro: { topK?: number; taskType?: TaskTypeType; scope?: MemoryScope },
+      ) => {
         const e = persistentStore.embedder.embed(query);
         const qVec = e instanceof Promise ? await e : e;
         const hits = hybridIndex.search(query, qVec, {

@@ -15,12 +15,18 @@ export const TimelinePanel: React.FC<{
   <div className="flex h-full min-h-0 flex-col">
     <div className="shrink-0 flex items-center gap-1.5 border-b border-line px-3 py-2 text-[11px]">
       <span className="rounded-full bg-rail px-2 py-0.5 text-muted">轨迹 {entries.length}</span>
-      <span className={`rounded-full px-2 py-0.5 ${taskPoolActive ? "bg-mosstint text-mossdeep" : "bg-rail text-muted"}`}>
+      <span
+        className={`rounded-full px-2 py-0.5 ${taskPoolActive ? "bg-mosstint text-mossdeep" : "bg-rail text-muted"}`}
+      >
         任务池 {taskPoolActive ? "开" : "关"}
       </span>
-      {running ? <span className="rounded-full bg-ambertint px-2 py-0.5 text-amberdeep">运行中…</span> : null}
+      {running ? (
+        <span className="rounded-full bg-ambertint px-2 py-0.5 text-amberdeep">运行中…</span>
+      ) : null}
       {pendingApprovals > 0 ? (
-        <span className="rounded-full bg-ambertint px-2 py-0.5 text-amberdeep">待审批 {pendingApprovals}</span>
+        <span className="rounded-full bg-ambertint px-2 py-0.5 text-amberdeep">
+          待审批 {pendingApprovals}
+        </span>
       ) : null}
     </div>
     <div className="flex-1 min-h-0">

@@ -89,9 +89,9 @@ describe("createOfficeTools", () => {
 
   it("路径越界被拒绝", async () => {
     const tools = createOfficeTools({ root: makeRoot() });
-    await expect(
-      tools.createDocx({ path: "../evil.docx", title: "x", body: "y" }),
-    ).rejects.toThrow(/越界/);
+    await expect(tools.createDocx({ path: "../evil.docx", title: "x", body: "y" })).rejects.toThrow(
+      /越界/,
+    );
   });
 });
 

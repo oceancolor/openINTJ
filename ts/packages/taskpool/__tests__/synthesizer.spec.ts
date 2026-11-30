@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import type { TaoResult } from "@openintj/core";
+import { describe, expect, it } from "vitest";
 import { synthesizeTaskPoolAnswer } from "../src/synthesizer.js";
 import type { TaskRunResult } from "../src/task-pool.js";
 

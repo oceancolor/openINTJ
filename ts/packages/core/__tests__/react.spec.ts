@@ -128,7 +128,8 @@ describe("__test__.parseLlmThought", () => {
     expect(r.action).toEqual({ tool: "search", params: { query: "x" } });
   });
 
-  it("parses case-insensitive ReAct markers from small models", () => {    const r = parseLlmThought(
+  it("parses case-insensitive ReAct markers from small models", () => {
+    const r = parseLlmThought(
       'Thought: 查证\nACTION: search\nAction-Input: {"query":"Node.js LTS"}',
     );
     expect(r.isFinal).toBe(false);

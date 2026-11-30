@@ -1,10 +1,11 @@
 import {
+  CandidateConflictError,
   type CandidateOutcomeRecord,
   type CandidateReceiveKey,
   type CanonicalMemoryRepository,
-  CandidateConflictError,
   candidateReceiveKeyString,
 } from "./canonical.js";
+import { type MemoryScope, isFragmentVisibleToScope } from "./scope.js";
 import {
   type CandidateValidation,
   type CandidateValidationContext,
@@ -13,7 +14,6 @@ import {
   type WriterInput,
   validateCandidateBatch,
 } from "./writer.js";
-import { type MemoryScope, isFragmentVisibleToScope } from "./scope.js";
 
 /**
  * host 标准校验上下文：以 canonical 当前状态构造（记录快照全集、
@@ -116,13 +116,22 @@ export type ShadowJobResult =
       attempts: number;
     }
   | { status: "replayed"; receiveKey: string }
-  | { status: "dead_letter"; receiveKey: string; reason: ShadowDeadLetterReason; attempts: number; error?: string };
+  | {
+      status: "dead_letter";
+      receiveKey: string;
+      reason: ShadowDeadLetterReason;
+      attempts: number;
+      error?: string;
+    };
 
 export interface ShadowWriterPipelineOptions {
   repository: CanonicalMemoryRepository;
   writer: MemoryWriter;
   /** host 按当前 canonical 状态构造校验上下文（证据解析/记录快照/epoch）。 */
-  buildContext: (input: WriterInput, job: WriterShadowJob) => CandidateValidationContext | Promise<CandidateValidationContext>;
+  buildContext: (
+    input: WriterInput,
+    job: WriterShadowJob,
+  ) => CandidateValidationContext | Promise<CandidateValidationContext>;
   maxCandidatesPerBatch?: number;
   maxEvidenceChars?: number;
   /** 含首次尝试的总尝试次数（同 extractionRevision 重试）。 */
@@ -208,7 +217,12 @@ export class ShadowWriterPipeline {
       });
     }
     if (batch.candidates.length > this.opts.maxCandidatesPerBatch) {
-      return this.deadLetter(job, { status: "dead_letter", receiveKey, reason: "OVER_BUDGET", attempts });
+      return this.deadLetter(job, {
+        status: "dead_letter",
+        receiveKey,
+        reason: "OVER_BUDGET",
+        attempts,
+      });
     }
 
     const ctx = await this.opts.buildContext(job.input, job);
@@ -225,7 +239,12 @@ export class ShadowWriterPipeline {
       });
     } catch (err) {
       if (err instanceof CandidateConflictError) {
-        return this.deadLetter(job, { status: "dead_letter", receiveKey, reason: "RECEIVE_CONFLICT", attempts });
+        return this.deadLetter(job, {
+          status: "dead_letter",
+          receiveKey,
+          reason: "RECEIVE_CONFLICT",
+          attempts,
+        });
       }
       throw err;
     }
@@ -235,16 +254,21 @@ export class ShadowWriterPipeline {
     }
 
     const now = this.opts.now ? this.opts.now() : Date.now();
-    const outcomes: CandidateOutcomeRecord[] = validations.map((v: CandidateValidation, i: number) => ({
-      candidateId: v.candidateId,
-      receiveKey,
-      status: v.status === "validated" ? "shadow_only" : v.status,
-      reasons: [...v.reasons],
-      candidateJson: JSON.stringify(v.candidate ?? batch.candidates[i] ?? null),
-      updatedAt: now,
-    }));
+    const outcomes: CandidateOutcomeRecord[] = validations.map(
+      (v: CandidateValidation, i: number) => ({
+        candidateId: v.candidateId,
+        receiveKey,
+        status: v.status === "validated" ? "shadow_only" : v.status,
+        reasons: [...v.reasons],
+        candidateJson: JSON.stringify(v.candidate ?? batch.candidates[i] ?? null),
+        updatedAt: now,
+      }),
+    );
     await repository.upsertCandidateOutcomes(outcomes);
-    await this.recordStat(job, { empty: batch.candidates.length === 0, candidates: batch.candidates.length });
+    await this.recordStat(job, {
+      empty: batch.candidates.length === 0,
+      candidates: batch.candidates.length,
+    });
 
     return {
       status: "shadow_recorded",
@@ -256,7 +280,10 @@ export class ShadowWriterPipeline {
     };
   }
 
-  private async deadLetter(job: WriterShadowJob, result: ShadowJobResult): Promise<ShadowJobResult> {
+  private async deadLetter(
+    job: WriterShadowJob,
+    result: ShadowJobResult,
+  ): Promise<ShadowJobResult> {
     this.deadLetters.push(result);
     await this.recordStat(job, { empty: false, deadLetter: true, candidates: 0 });
     return result;

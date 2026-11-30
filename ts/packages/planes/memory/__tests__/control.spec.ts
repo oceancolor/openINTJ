@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { InMemoryVectorStore } from "@openintj/storage-lance";
+import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type CanonicalMemoryRepository,
@@ -52,7 +52,9 @@ describe("G4 F12 有效遗忘与 purge (T24/T25)", () => {
     expect(await canonical.isSuppressed(f.fragmentId)).toBe(true);
 
     // 旧 epoch 的 run 在授权点被拒
-    await expect(store.assertMemoryEpoch(epochBefore)).rejects.toBeInstanceOf(MemoryEpochStaleError);
+    await expect(store.assertMemoryEpoch(epochBefore)).rejects.toBeInstanceOf(
+      MemoryEpochStaleError,
+    );
     await store.assertMemoryEpoch(newEpoch);
 
     // 重启后仍不可见

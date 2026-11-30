@@ -100,6 +100,7 @@ import {
   type PersistenceMode,
   type PersistentMemoryStore,
   ShadowWriterPipeline,
+  type WriterInput,
   buildCanonicalValidationContext,
   buildScopedRecordSnapshots,
   createFixtureWriter,
@@ -107,7 +108,6 @@ import {
   createPersistentMemoryStore,
   fragmentsToRanked,
   hashEvidenceText,
-  type WriterInput,
   scopeFromContextTags,
 } from "@openintj/plane-memory";
 import { ProfileService } from "@openintj/profile";
@@ -325,9 +325,7 @@ type CliMemoryBundle = {
   enqueueShadowTurn?: (userText: string, tags: readonly string[]) => void;
 };
 
-const resolveCliPersistence = (
-  opts: AgentOptions,
-): { mode: PersistenceMode; dataDir?: string } => {
+const resolveCliPersistence = (opts: AgentOptions): { mode: PersistenceMode; dataDir?: string } => {
   const explicitMode = opts.persistenceMode;
   const dataDir = opts.dataDir ?? process.env["OPENINTJ_DATA_DIR"];
   if (explicitMode === "memory") return { mode: "memory" };
@@ -473,11 +471,7 @@ const buildAgentCore = (
   });
   const memory = new MemoryPlane({
     hooks,
-    ...(memoryBundle?.store
-      ? { store: memoryBundle.store }
-      : embedder
-        ? { embedder }
-        : {}),
+    ...(memoryBundle?.store ? { store: memoryBundle.store } : embedder ? { embedder } : {}),
   });
   const control = new ControlPlane();
   const hybridIndex = new MemoryHybridIndex();
@@ -631,7 +625,6 @@ const buildAgentCore = (
   const compactionEnabled = opts.enableCompaction ?? process.env["OPENINTJ_COMPACT"] !== "0";
   // P2-3: subagents default on; OPENINTJ_SUBAGENTS=0 to disable.
   const subagentsEnabled = resolveSubagentsEnabled(opts.enableSubagents);
-  const subagentLimits = resolveSubagentLimits();
   const subagentMaxRisk: ToolRisk =
     opts.subagentMaxRisk ??
     (TOOL_RISK_ORDER.includes(process.env["OPENINTJ_SUBAGENT_MAX_RISK"] as ToolRisk)
@@ -1188,6 +1181,7 @@ const attachRun = (core: ReturnType<typeof buildAgentCore>): AssembledAgent => {
   });
   // RFC-012 S3: subagent spawner; the delegate tool is registered only when
   // enabled, and children run as isolated journal conversations.
+  const subagentLimits = resolveSubagentLimits();
   const subagents = createSubagentSpawner({
     maxConcurrent: subagentLimits.maxConcurrent,
     maxDepth: subagentLimits.maxDepth,

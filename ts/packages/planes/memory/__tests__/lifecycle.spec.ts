@@ -1,5 +1,5 @@
-import { InMemoryMetadataStore } from "@openintj/storage-sqlite";
 import { InMemoryVectorStore } from "@openintj/storage-lance";
+import { InMemoryMetadataStore } from "@openintj/storage-sqlite";
 import { describe, expect, it } from "vitest";
 import {
   ContextEngine,

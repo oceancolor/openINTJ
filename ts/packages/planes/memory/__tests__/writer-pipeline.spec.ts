@@ -5,13 +5,13 @@ import { SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type CandidateReceiveKey,
+  type CandidateValidationContext,
   type CanonicalMemoryRecord,
   type CanonicalMemoryRepository,
-  type CandidateValidationContext,
-  type MemoryWriter,
-  type WriterInput,
   InMemoryCanonicalMemoryRepository,
+  type MemoryWriter,
   ShadowWriterPipeline,
+  type WriterInput,
   buildScopedRecordSnapshots,
   createFixtureWriter,
   hashEvidenceText,
@@ -115,9 +115,15 @@ describe("G5.1 F13 影子管线 (T27)", () => {
 
     const outcomes = await repo.listCandidateOutcomes();
     expect(outcomes).toHaveLength(1);
-    expect(outcomes[0]).toMatchObject({ status: "shadow_only", receiveKey: expect.stringContaining("commit-1") });
+    expect(outcomes[0]).toMatchObject({
+      status: "shadow_only",
+      receiveKey: expect.stringContaining("commit-1"),
+    });
     expect(JSON.parse(outcomes[0]!.candidateJson).content).toBe("项目截止日是周五");
-    expect(await repo.candidateBatchStatus(key)).toMatchObject({ status: "received", candidateCount: 1 });
+    expect(await repo.candidateBatchStatus(key)).toMatchObject({
+      status: "received",
+      candidateCount: 1,
+    });
   });
 
   it("ACK 只确认完整接收：被拒候选与空批次同样 shadow_recorded，不代表生效", async () => {
@@ -125,10 +131,25 @@ describe("G5.1 F13 影子管线 (T27)", () => {
     const garbage: MemoryWriter = {
       writerId: "garbage",
       async propose() {
-        return { candidates: [{ operation: "add", kind: "fact", content: "x", sourceRefs: ["ev1"], rationale: "", scope: "evil" }] };
+        return {
+          candidates: [
+            {
+              operation: "add",
+              kind: "fact",
+              content: "x",
+              sourceRefs: ["ev1"],
+              rationale: "",
+              scope: "evil",
+            },
+          ],
+        };
       },
     };
-    const pipeline = new ShadowWriterPipeline({ repository: repo, writer: garbage, buildContext: buildContext() });
+    const pipeline = new ShadowWriterPipeline({
+      repository: repo,
+      writer: garbage,
+      buildContext: buildContext(),
+    });
     const result = await pipeline.enqueue({ key, input: makeInput("任意文本") });
     expect(result).toMatchObject({ status: "shadow_recorded", validated: 0, rejected: 1 });
     expect((await repo.listCandidateOutcomes())[0]).toMatchObject({
@@ -144,9 +165,17 @@ describe("G5.1 F13 影子管线 (T27)", () => {
     });
     const emptyResult = await empty.enqueue({
       key: { ...key, sourceCommitId: "commit-2" },
-      input: makeInput("没有任何标记的闲聊", { committedTurnRef: "commit-2", inputHash: "input-hash-2" }),
+      input: makeInput("没有任何标记的闲聊", {
+        committedTurnRef: "commit-2",
+        inputHash: "input-hash-2",
+      }),
     });
-    expect(emptyResult).toMatchObject({ status: "shadow_recorded", validated: 0, rejected: 0, conflicted: 0 });
+    expect(emptyResult).toMatchObject({
+      status: "shadow_recorded",
+      validated: 0,
+      rejected: 0,
+      conflicted: 0,
+    });
   });
 
   it("重放幂等：同 job 二次 enqueue 返回 replayed，结局不重复记", async () => {
@@ -191,7 +220,11 @@ describe("G5.1 F13 影子管线 (T27)", () => {
         return createFixtureWriter().propose(input);
       },
     };
-    const pipeline = new ShadowWriterPipeline({ repository: repo, writer: flaky, buildContext: buildContext() });
+    const pipeline = new ShadowWriterPipeline({
+      repository: repo,
+      writer: flaky,
+      buildContext: buildContext(),
+    });
     const ok = await pipeline.enqueue({ key, input: makeInput("记住：周五发布") });
     expect(ok).toMatchObject({ status: "shadow_recorded", attempts: 3 });
     expect(revisions).toEqual([1, 1, 1]);
@@ -209,7 +242,11 @@ describe("G5.1 F13 影子管线 (T27)", () => {
       maxAttempts: 2,
     });
     const deadResult = await dead.enqueue({ key, input: makeInput("记住：不会落盘") });
-    expect(deadResult).toMatchObject({ status: "dead_letter", reason: "WRITER_FAILED", attempts: 2 });
+    expect(deadResult).toMatchObject({
+      status: "dead_letter",
+      reason: "WRITER_FAILED",
+      attempts: 2,
+    });
     expect(await deadRepo.candidateBatchStatus(key)).toBeUndefined();
     expect(dead.listDeadLetters()).toHaveLength(1);
   });
@@ -230,7 +267,11 @@ describe("G5.1 F13 影子管线 (T27)", () => {
         };
       },
     };
-    const pipeline = new ShadowWriterPipeline({ repository: repo, writer: spammy, buildContext: buildContext() });
+    const pipeline = new ShadowWriterPipeline({
+      repository: repo,
+      writer: spammy,
+      buildContext: buildContext(),
+    });
     expect(await pipeline.enqueue({ key, input: makeInput("普通文本") })).toMatchObject({
       status: "dead_letter",
       reason: "OVER_BUDGET",
@@ -250,7 +291,12 @@ describe("G5.1 F13 影子管线 (T27)", () => {
       buildContext: buildContext(),
       maxEvidenceChars: 4,
     });
-    expect(await tight.enqueue({ key: { ...key, sourceCommitId: "c-big" }, input: makeInput("这段证据超过四个字符") })).toMatchObject({
+    expect(
+      await tight.enqueue({
+        key: { ...key, sourceCommitId: "c-big" },
+        input: makeInput("这段证据超过四个字符"),
+      }),
+    ).toMatchObject({
       status: "dead_letter",
       reason: "OVER_BUDGET",
       attempts: 0,
@@ -305,10 +351,16 @@ describe("G5.1 F13 影子管线 (T27)", () => {
     });
     const order: string[] = [];
     const p1 = pipeline
-      .enqueue({ key: { ...key, sourceCommitId: "c1" }, input: makeInput("记住：一", { inputHash: "h1" }) })
+      .enqueue({
+        key: { ...key, sourceCommitId: "c1" },
+        input: makeInput("记住：一", { inputHash: "h1" }),
+      })
       .then((r) => order.push(r.status === "shadow_recorded" ? "c1" : "?"));
     const p2 = pipeline
-      .enqueue({ key: { ...key, sourceCommitId: "c2" }, input: makeInput("记住：二", { inputHash: "h2" }) })
+      .enqueue({
+        key: { ...key, sourceCommitId: "c2" },
+        input: makeInput("记住：二", { inputHash: "h2" }),
+      })
       .then((r) => order.push(r.status === "shadow_recorded" ? "c2" : "?"));
     await Promise.all([p1, p2]);
     expect(order).toEqual(["c1", "c2"]);
@@ -359,7 +411,10 @@ describe("G5.1 F13 影子管线 (T27)", () => {
     tick = 2000;
     await pipeline.enqueue({
       key: { ...key, sourceCommitId: "commit-empty" },
-      input: makeInput("没有任何标记的闲聊", { committedTurnRef: "commit-empty", inputHash: "h-empty" }),
+      input: makeInput("没有任何标记的闲聊", {
+        committedTurnRef: "commit-empty",
+        inputHash: "h-empty",
+      }),
     });
     const dead = new ShadowWriterPipeline({
       repository: repo,
@@ -391,7 +446,12 @@ describe("G5.1 F13 影子管线 (T27)", () => {
 
   it("作用域快照：只给 writer 看 scope 内 active 记录（时间倒序+上限）", async () => {
     const repo = new InMemoryCanonicalMemoryRepository();
-    const seed = async (fragmentId: string, scopeTags: string[], timestamp: number, state: "active" | "tombstoned" = "active") => {
+    const seed = async (
+      fragmentId: string,
+      scopeTags: string[],
+      timestamp: number,
+      state: "active" | "tombstoned" = "active",
+    ) => {
       await repo.applyMutation({
         writeKey: `seed-${fragmentId}`,
         inputHash: `h-${fragmentId}`,

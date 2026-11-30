@@ -361,9 +361,7 @@ describe("MCP connector", () => {
       raw: unknown;
     };
     expect(out.content.length).toBeGreaterThanOrEqual(2);
-    expect(out.content.some((p) => p.type === "image" && typeof p.dataUrl === "string")).toBe(
-      true,
-    );
+    expect(out.content.some((p) => p.type === "image" && typeof p.dataUrl === "string")).toBe(true);
     expect(out.text).toContain("Blender viewport");
     expect(out.raw).toBeTruthy();
   });

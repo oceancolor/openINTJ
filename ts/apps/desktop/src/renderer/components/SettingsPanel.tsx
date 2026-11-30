@@ -238,9 +238,7 @@ export const SettingsPanel: React.FC = () => {
         <div className="mx-3 mt-2 px-2 py-1 bg-signaltint text-signaldeep rounded">{error}</div>
       ) : null}
       {saved ? (
-        <div className="mx-3 mt-2 px-2 py-1 bg-mossmist text-moss rounded">
-          已保存并立即生效
-        </div>
+        <div className="mx-3 mt-2 px-2 py-1 bg-mossmist text-moss rounded">已保存并立即生效</div>
       ) : null}
 
       {/* 工作区 */}
@@ -273,17 +271,13 @@ export const SettingsPanel: React.FC = () => {
             <div
               key={profile.id}
               className={`space-y-1 rounded-xl p-2.5 ${
-                isActive
-                  ? "border-2 border-moss bg-mosstint/50"
-                  : "border border-line bg-white"
+                isActive ? "border-2 border-moss bg-mosstint/50" : "border border-line bg-white"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  className={`text-left font-medium ${
-                    isActive ? "text-mossdeep" : "text-ink"
-                  }`}
+                  className={`text-left font-medium ${isActive ? "text-mossdeep" : "text-ink"}`}
                   onClick={() =>
                     void patch({
                       activeModelProfileId: profile.id,

@@ -335,7 +335,14 @@ export class SkillLearningRuntime {
         this.observedOutcomes += 1;
         return true;
       }
-      const neutral = new Set(["cancelled", "clarify", "preview", "preflight", "unknown", "aborted"]);
+      const neutral = new Set([
+        "cancelled",
+        "clarify",
+        "preview",
+        "preflight",
+        "unknown",
+        "aborted",
+      ]);
       if (neutral.has(outcome.status)) {
         this.observedOutcomes += 1;
         return true;

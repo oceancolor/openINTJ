@@ -28,8 +28,7 @@ const RESOLVER_LABELS: Record<string, string> = {
 
 const INPUT =
   "bg-white border border-linedark rounded px-2 py-1.5 text-ink placeholder:text-faint focus:outline-none focus:border-moss min-w-0";
-const BTN =
-  "shrink-0 px-3 py-1.5 rounded bg-ink hover:bg-inksoft disabled:opacity-50 text-white";
+const BTN = "shrink-0 px-3 py-1.5 rounded bg-ink hover:bg-inksoft disabled:opacity-50 text-white";
 
 type ResolveResult = {
   seed: { kind: IdentitySeedKindView; value: string };

@@ -1,7 +1,11 @@
-import { InMemoryMetadataStore } from "@openintj/storage-sqlite";
 import { InMemoryVectorStore, type VectorRow } from "@openintj/storage-lance";
+import { InMemoryMetadataStore } from "@openintj/storage-sqlite";
 import { describe, expect, it } from "vitest";
-import { auditLegacyMemory, InMemoryCanonicalMemoryRepository, migrateLegacyMemory } from "../src/index.js";
+import {
+  InMemoryCanonicalMemoryRepository,
+  auditLegacyMemory,
+  migrateLegacyMemory,
+} from "../src/index.js";
 
 const row = (id: string, content: string, tags: string[]): VectorRow => ({
   fragmentId: id,
@@ -55,7 +59,10 @@ describe("legacy migration (dry-run 门)", () => {
     expect(dry.dryRun).toBe(true);
     expect(await canonical.listRecords({ includeInactive: true })).toHaveLength(0);
 
-    const done = await migrateLegacyMemory({ vectorStore, metadataStore, canonical }, { dryRun: false });
+    const done = await migrateLegacyMemory(
+      { vectorStore, metadataStore, canonical },
+      { dryRun: false },
+    );
     expect(done.migratedActive).toBe(1);
     expect(done.migratedQuarantined).toBe(1);
     const active = await canonical.listRecords();

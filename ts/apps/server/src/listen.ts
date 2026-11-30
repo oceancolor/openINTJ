@@ -1,11 +1,11 @@
-import { serve, type ServerType } from "@hono/node-server";
+import { type ServerType, serve } from "@hono/node-server";
 import type { LlmProviderId } from "@openintj/model-runtime";
 import { loadOpenintjEnv, summarizeLlmEnv } from "@openintj/shared";
-import { assembleServerAgent, type ServerAgent } from "./agent.js";
+import { type ServerAgent, assembleServerAgent } from "./agent.js";
 import {
   API_TOKEN_ENV,
-  assertInboundBindSafe,
   INBOUND_TOKEN_ENV,
+  assertInboundBindSafe,
   isLoopbackHost,
   resolveApiToken,
   resolveInboundToken,
@@ -45,9 +45,7 @@ export const startServer = async (opts: StartServerOpts = {}): Promise<StartedSe
   }
 
   const provider =
-    opts.llmProvider ??
-    (process.env["LLM_PROVIDER"] as LlmProviderId | undefined) ??
-    "auto";
+    opts.llmProvider ?? (process.env["LLM_PROVIDER"] as LlmProviderId | undefined) ?? "auto";
   const envSummary = summarizeLlmEnv();
   console.log(`[OpenINTJ server] llm: ${envSummary.summary}`);
   if (provider === "hunyuan" && !envSummary.hunyuan.hasKey) {

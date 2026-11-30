@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createHttpSseTransport, resolveBearerFromEnv } from "../src/mcp/http-sse-transport.js";
 import { createMcpConnector } from "../src/mcp/connector.js";
+import { createHttpSseTransport, resolveBearerFromEnv } from "../src/mcp/http-sse-transport.js";
 import { createTencentDocsConnector } from "../src/tencent-docs.js";
 
 describe("P2-5 HTTP/SSE MCP transport", () => {

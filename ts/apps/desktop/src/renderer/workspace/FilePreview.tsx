@@ -137,9 +137,7 @@ export const FilePreview: React.FC<{
                 <button
                   type="button"
                   className={
-                    mdMode === "rendered"
-                      ? "font-semibold text-moss"
-                      : "text-muted hover:text-ink"
+                    mdMode === "rendered" ? "font-semibold text-moss" : "text-muted hover:text-ink"
                   }
                   onClick={() => setMdMode("rendered")}
                 >
@@ -169,9 +167,7 @@ export const FilePreview: React.FC<{
               <button
                 type="button"
                 className="text-muted hover:text-ink"
-                onClick={() =>
-                  setState((s) => (s.status === "html" ? { ...s, run: !s.run } : s))
-                }
+                onClick={() => setState((s) => (s.status === "html" ? { ...s, run: !s.run } : s))}
               >
                 {state.run ? "源码" : "运行"}
               </button>
@@ -235,7 +231,8 @@ export const FilePreview: React.FC<{
           )
         ) : state.status === "office" ? (
           <div className="text-xs text-muted">
-            Office 文档（MIME：{state.mime}）。当前预览器不内嵌渲染 OOXML，请用「打开所在目录」用本机应用查看。
+            Office 文档（MIME：{state.mime}）。当前预览器不内嵌渲染
+            OOXML，请用「打开所在目录」用本机应用查看。
           </div>
         ) : (
           <div className="text-xs text-muted">此类型暂不预览，请用「打开所在目录」查看。</div>

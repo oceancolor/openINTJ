@@ -88,8 +88,13 @@ interface ParsedThought {
  */
 const extractPseudoToolCall = (
   text: string,
-): { tool: string; params: Record<string, unknown>; thought: string } | { parseError: string } | undefined => {
-  const markup = text.match(/<tool_call[^>]*>\s*([A-Za-z_][\w.-]*)\s*\(([\s\S]*?)\)\s*<\/tool_call[^>]*>/i);
+):
+  | { tool: string; params: Record<string, unknown>; thought: string }
+  | { parseError: string }
+  | undefined => {
+  const markup = text.match(
+    /<tool_call[^>]*>\s*([A-Za-z_][\w.-]*)\s*\(([\s\S]*?)\)\s*<\/tool_call[^>]*>/i,
+  );
   if (markup) {
     const thought = text
       .slice(0, markup.index)
@@ -195,7 +200,11 @@ const parseLlmThought = (text: string): ParsedThought => {
     if ("parseError" in pseudo) {
       return { thought: "", isFinal: false, parseError: pseudo.parseError };
     }
-    return { thought: pseudo.thought, isFinal: false, action: { tool: pseudo.tool, params: pseudo.params } };
+    return {
+      thought: pseudo.thought,
+      isFinal: false,
+      action: { tool: pseudo.tool, params: pseudo.params },
+    };
   }
   // 1) 先看是否有 FINAL
   const finalMatch = trimmed.match(/FINAL\s*:\s*([\s\S]+)$/im);
@@ -470,10 +479,7 @@ export class ReactStateMachine {
       // ============================================================
       if (parsed.isFinal) {
         const query = lastUserQuery(input.messages);
-        if (
-          queryRequestsFileWrite(query) &&
-          !trajectoryHasSuccessfulWrite(trajectory)
-        ) {
+        if (queryRequestsFileWrite(query) && !trajectoryHasSuccessfulWrite(trajectory)) {
           // 需落盘却 0 次成功 write_file：禁止 ok，回灌 SystemCheck 要求重跑。
           conversation.push({
             role: "tool",

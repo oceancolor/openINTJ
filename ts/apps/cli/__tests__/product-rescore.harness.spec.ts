@@ -1,3 +1,4 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 /**
  * 产品分重评（建站 / 办公）：对照规划 §3.1 旧分（建站 1.4、办公 0.7）与 P1 完成标志 ≥3/5。
  *
@@ -10,7 +11,6 @@
  * 可选在线（hy4）：$env:OPENINTJ_FORMAL_GATES='1' 后再跑 formal-gates.online.harness.spec.ts
  */
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -34,7 +34,8 @@ const makeWs = (): string => {
 };
 
 const isPkZip = (buf: Buffer): boolean =>
-  buf.length >= 4 && Buffer.compare(buf.subarray(0, 4), Buffer.from([0x50, 0x4b, 0x03, 0x04])) === 0;
+  buf.length >= 4 &&
+  Buffer.compare(buf.subarray(0, 4), Buffer.from([0x50, 0x4b, 0x03, 0x04])) === 0;
 
 describe("产品分重评：办公原生 ≥3/5", () => {
   it("create_docx/pptx/xlsx 真 OOXML（魔数 PK）+ 三端 has()", async () => {
@@ -61,7 +62,15 @@ describe("产品分重评：办公原生 ≥3/5", () => {
 
     const xls = await agent.execution.toolHub.call("create_xlsx", {
       path: "sheet.xlsx",
-      sheets: [{ name: "S1", rows: [["a", 1], ["b", 2]] }],
+      sheets: [
+        {
+          name: "S1",
+          rows: [
+            ["a", 1],
+            ["b", 2],
+          ],
+        },
+      ],
     });
     expect(xls.success).toBe(true);
     expect(isPkZip(readFileSync(join(dir, "sheet.xlsx")))).toBe(true);
@@ -98,7 +107,11 @@ describe("产品分重评：建站 ≥3/5", () => {
     expect(agent.execution.toolHub.has("run_tests")).toBe(true);
     expect(agent.execution.toolHub.has("typecheck")).toBe(true);
 
-    writeFileSync(join(dir, "index.html"), "<!doctype html><title>ok</title><h1>hello</h1>", "utf8");
+    writeFileSync(
+      join(dir, "index.html"),
+      "<!doctype html><title>ok</title><h1>hello</h1>",
+      "utf8",
+    );
     const server = createServer((_req, res) => {
       const html = readFileSync(join(dir, "index.html"), "utf8");
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });

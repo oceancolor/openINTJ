@@ -72,7 +72,12 @@ export class ControlPlane {
   ): Promise<{ command: Command; result: unknown } | null> {
     const executeCmd = this.makeExecuteCommand(step);
     void executeCmd; // 保留 EXECUTE 命令构造，供审计/编排层消费
-    if (!step.action || step.action === "respond" || step.action === "think" || step.action === "act") {
+    if (
+      !step.action ||
+      step.action === "respond" ||
+      step.action === "think" ||
+      step.action === "act"
+    ) {
       return null;
     }
     // 仅当 action 看起来像工具名（含下划线或常见内置）时派发

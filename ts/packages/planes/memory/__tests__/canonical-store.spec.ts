@@ -1,12 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { InMemoryVectorStore, type VectorStore } from "@openintj/storage-lance";
+import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  type CanonicalMemoryRepository,
   CandidateConflictError,
+  type CanonicalMemoryRepository,
   InMemoryCanonicalMemoryRepository,
   MemoryRetriever,
   MutationConflictError,
@@ -21,7 +21,9 @@ afterEach(() => {
 const tmpCanonical = async (): Promise<CanonicalMemoryRepository> => {
   const dir = mkdtempSync(join(tmpdir(), "openintj-g2-"));
   dirs.push(dir);
-  const repo = new SqliteCanonicalMemoryStore(join(dir, "canonical.db")) as unknown as CanonicalMemoryRepository;
+  const repo = new SqliteCanonicalMemoryStore(
+    join(dir, "canonical.db"),
+  ) as unknown as CanonicalMemoryRepository;
   await repo.init();
   return repo;
 };
@@ -135,11 +137,21 @@ describe("G2 canonical memory (T10–T15)", () => {
       kind: "note",
       assertion: "assistant",
     };
-    const r1 = await repo.applyMutation({ writeKey: "w1", inputHash: "h1", kind: "upsert", record });
-    const r2 = await repo.applyMutation({ writeKey: "w1", inputHash: "h1", kind: "upsert", record });
+    const r1 = await repo.applyMutation({
+      writeKey: "w1",
+      inputHash: "h1",
+      kind: "upsert",
+      record,
+    });
+    const r2 = await repo.applyMutation({
+      writeKey: "w1",
+      inputHash: "h1",
+      kind: "upsert",
+      record,
+    });
     expect(r1.outcome).toBe("applied");
     expect(r2.outcome).toBe("replayed");
-    expect((await repo.listRecords())).toHaveLength(1);
+    expect(await repo.listRecords()).toHaveLength(1);
     expect((await repo.getRecord("frag-cas"))?.revision).toBe(1);
     await expect(
       repo.applyMutation({ writeKey: "w1", inputHash: "h-other", kind: "upsert", record }),

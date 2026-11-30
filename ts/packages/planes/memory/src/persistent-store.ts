@@ -15,15 +15,6 @@ import type {
 } from "@openintj/storage-lance";
 import type { FragmentMeta, MetadataStore } from "@openintj/storage-sqlite";
 import {
-  type CanonicalMemoryRecord,
-  type CanonicalMemoryRepository,
-  CandidateConflictError,
-  candidateReceiveKeyString,
-  type CandidateOutcomeRecord,
-  type CandidateReceiveKey,
-  type WriterPipelineStats,
-} from "./canonical.js";
-import {
   type AutoApplyAuditEntry,
   type AutoApplyReport,
   evaluateFieldGate,
@@ -31,6 +22,15 @@ import {
   resolveFieldDeadlineMs,
 } from "./activation-gate.js";
 import { AUTO_APPLY_PRINCIPAL, runAutoApplyPass } from "./auto-apply.js";
+import {
+  CandidateConflictError,
+  type CandidateOutcomeRecord,
+  type CandidateReceiveKey,
+  type CanonicalMemoryRecord,
+  type CanonicalMemoryRepository,
+  type WriterPipelineStats,
+  candidateReceiveKeyString,
+} from "./canonical.js";
 import { type EmbeddingSpace, embeddingSpaceForEmbedder } from "./embedding-space.js";
 import { type AddOptions, MemoryStore, type MemoryStoreConfig } from "./store.js";
 import type { MemoryCandidate } from "./writer.js";
@@ -205,7 +205,9 @@ export class MemoryEpochStaleError extends Error {
     readonly runEpoch: number,
     readonly currentEpoch: number,
   ) {
-    super(`memory epoch stale: run=${runEpoch} current=${currentEpoch}; rebuild context before injecting`);
+    super(
+      `memory epoch stale: run=${runEpoch} current=${currentEpoch}; rebuild context before injecting`,
+    );
     this.name = "MemoryEpochStaleError";
   }
 }
@@ -354,12 +356,14 @@ export class PersistentMemoryStore extends MemoryStore {
     if (this.canonical) {
       const canonical = this.canonical;
       this.enqueuePending(() =>
-        canonical.applyMutation({
-          writeKey: `delete:${fragmentId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
-          inputHash: fragmentId,
-          kind: "delete",
-          fragmentId,
-        }).then(() => undefined),
+        canonical
+          .applyMutation({
+            writeKey: `delete:${fragmentId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+            inputHash: fragmentId,
+            kind: "delete",
+            fragmentId,
+          })
+          .then(() => undefined),
       );
     } else {
       this.enqueuePending(() =>
@@ -575,7 +579,9 @@ export class PersistentMemoryStore extends MemoryStore {
     const stats = this.canonical
       ? await this.canonical.indexStats()
       : { pending: 0, failed: 0, generation: 0 };
-    const fingerprint = this.canonical ? await this.canonical.indexGenerationFingerprint() : undefined;
+    const fingerprint = this.canonical
+      ? await this.canonical.indexGenerationFingerprint()
+      : undefined;
     return {
       canonical: this.canonical !== undefined,
       ...stats,
@@ -832,7 +838,10 @@ export class PersistentMemoryStore extends MemoryStore {
     principalId: string,
   ): Promise<{ candidateId: string; status: "applied" | "dismissed"; fragmentId?: string }> {
     if (!this.canonical) {
-      throw new CandidateReviewError("canonical_unavailable", "reviewMemoryCandidate requires canonical repository");
+      throw new CandidateReviewError(
+        "canonical_unavailable",
+        "reviewMemoryCandidate requires canonical repository",
+      );
     }
     const outcome = await this.canonical.candidateOutcome(candidateId);
     if (!outcome) {
@@ -878,7 +887,11 @@ export class PersistentMemoryStore extends MemoryStore {
         });
         fragmentId = frag.fragmentId;
       } else {
-        await this.forgetFragment(candidate.targetRecordId!, principalId, "candidate-retract-approved");
+        await this.forgetFragment(
+          candidate.targetRecordId!,
+          principalId,
+          "candidate-retract-approved",
+        );
         fragmentId = candidate.targetRecordId;
       }
     }

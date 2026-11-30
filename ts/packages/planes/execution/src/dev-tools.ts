@@ -117,17 +117,13 @@ export const createDevTools = (opts: DevToolsOpts): DevTools => {
 
   const runTests: ToolHandler = async (params) => {
     const filter = typeof params["filter"] === "string" ? params["filter"] : "";
-    const argv = filter
-      ? ["npx", "vitest", "run", filter]
-      : ["npx", "vitest", "run"];
+    const argv = filter ? ["npx", "vitest", "run", filter] : ["npx", "vitest", "run"];
     return runArgv(root, argv, spawnOpts);
   };
 
   const typecheck: ToolHandler = async (params) => {
     const project =
-      typeof params["project"] === "string" && params["project"]
-        ? params["project"]
-        : ".";
+      typeof params["project"] === "string" && params["project"] ? params["project"] : ".";
     // 相对工作区；越界拒绝
     resolveInRoot(root, project === "." ? "package.json" : project);
     return runArgv(root, ["npx", "tsc", "--noEmit", "-p", project], spawnOpts);
@@ -189,9 +185,7 @@ export const createDevTools = (opts: DevToolsOpts): DevTools => {
     // 仅允许常见本地开发启动器，避免任意二进制常驻
     const allowed = new Set(["node", "npx", "npm", "pnpm", "yarn", "python", "python3"]);
     if (!allowed.has(bin)) {
-      throw new Error(
-        `start_server 拒绝 '${bin}'（允许：${[...allowed].join(", ")}）`,
-      );
+      throw new Error(`start_server 拒绝 '${bin}'（允许：${[...allowed].join(", ")}）`);
     }
     const child = spawn(bin, args, {
       cwd: root,

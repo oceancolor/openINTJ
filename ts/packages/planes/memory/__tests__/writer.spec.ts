@@ -68,7 +68,12 @@ const record = (over: Partial<RecordSnapshot> = {}): RecordSnapshot => ({
 describe("G5.0 F13 候选校验 (T26)", () => {
   it("合法 add 通过，candidateId 由 host 生成并覆盖模型自报", () => {
     const input = makeInput();
-    const out = validateCandidate({ ...validAdd, candidateId: "model-forged-id" }, 0, input, makeCtx(input.evidence));
+    const out = validateCandidate(
+      { ...validAdd, candidateId: "model-forged-id" },
+      0,
+      input,
+      makeCtx(input.evidence),
+    );
     expect(out.status).toBe("validated");
     expect(out.candidateId).toBe(hostCandidateId(1, "input-hash-1", 0));
     expect(out.candidate?.candidateId).toBe(out.candidateId);
@@ -115,7 +120,11 @@ describe("G5.0 F13 候选校验 (T26)", () => {
 
   it("过期 epoch 整批拒绝（迟到 writer 不生效）", () => {
     const input = makeInput({ memoryEpoch: 2 });
-    const out = validateCandidateBatch({ candidates: [validAdd, validAdd] }, input, makeCtx(input.evidence));
+    const out = validateCandidateBatch(
+      { candidates: [validAdd, validAdd] },
+      input,
+      makeCtx(input.evidence),
+    );
     expect(out).toHaveLength(2);
     expect(out.every((v) => v.status === "rejected" && v.reasons[0] === "STALE_EPOCH")).toBe(true);
   });
@@ -127,7 +136,12 @@ describe("G5.0 F13 候选校验 (T26)", () => {
       reasons: ["KIND_NOT_ALLOWED"],
     });
     expect(
-      validateCandidate({ ...validAdd, content: "他的 api_key: sk-1234567890abcdef" }, 0, input, ctx),
+      validateCandidate(
+        { ...validAdd, content: "他的 api_key: sk-1234567890abcdef" },
+        0,
+        input,
+        ctx,
+      ),
     ).toMatchObject({ reasons: ["SENSITIVE_CONTENT"] });
     expect(
       validateCandidate(

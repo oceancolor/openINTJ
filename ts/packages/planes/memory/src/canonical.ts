@@ -112,7 +112,13 @@ export interface CandidateReceiveKey {
 }
 
 export const candidateReceiveKeyString = (k: CandidateReceiveKey): string =>
-  [k.sourceJournalId, k.sourceCommitId, k.consumer, k.policyVersion, String(k.extractionRevision)].join(":");
+  [
+    k.sourceJournalId,
+    k.sourceCommitId,
+    k.consumer,
+    k.policyVersion,
+    String(k.extractionRevision),
+  ].join(":");
 
 /**
  * G5.1 影子管线：单个候选的校验结局（与批次接收分开存——批次 ACK 只确认
@@ -204,7 +210,9 @@ export interface CanonicalMemoryRepository {
    * F12 原子遗忘：suppression + tombstone + epoch 递增在同一事务提交，
    * 迟到 writer/旧 outbox 不能让被遗忘内容回潮。返回新 epoch。
    */
-  applyForget(input: { fragmentId: string; principalId: string; reason: string }): Promise<{ epoch: number }>;
+  applyForget(input: { fragmentId: string; principalId: string; reason: string }): Promise<{
+    epoch: number;
+  }>;
   /**
    * F12 purge（物理删除基础版）：删记录本体与未投影 outbox payload；
    * suppression barrier 保留（不含正文）防回潮。备份/导出副本不在此承诺内。
@@ -216,7 +224,10 @@ export interface CanonicalMemoryRepository {
 export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryRepository {
   private records = new Map<string, CanonicalMemoryRecord>();
   private mutations = new Map<string, { inputHash: string; receipt: MutationReceipt }>();
-  private candidates = new Map<string, { inputHash: string; status: string; count: number; receivedAt: number }>();
+  private candidates = new Map<
+    string,
+    { inputHash: string; status: string; count: number; receivedAt: number }
+  >();
   private candidateOutcomes = new Map<string, CandidateOutcomeRecord>();
   private writerStats = new Map<string, WriterPipelineStats>();
   private jobs: IndexJob[] = [];
@@ -224,7 +235,10 @@ export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryReposit
   private generation = 1;
   private generationFingerprint: string | undefined;
   private epoch = 1;
-  private suppressions = new Map<string, { fragmentId: string; principalId: string; reason: string }>();
+  private suppressions = new Map<
+    string,
+    { fragmentId: string; principalId: string; reason: string }
+  >();
 
   async init(): Promise<void> {}
   async close(): Promise<void> {}
@@ -242,7 +256,9 @@ export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryReposit
     const prior = this.mutations.get(req.writeKey);
     if (prior) {
       if (prior.inputHash !== req.inputHash) {
-        throw new MutationConflictError(`writeKey ${req.writeKey} already used with different input`);
+        throw new MutationConflictError(
+          `writeKey ${req.writeKey} already used with different input`,
+        );
       }
       return { ...prior.receipt, outcome: "replayed" };
     }
@@ -263,7 +279,10 @@ export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryReposit
     if (req.kind === "upsert") {
       if (!req.record) throw new Error("upsert requires record");
       const existing = this.records.get(req.record.fragmentId);
-      if (req.expectedRevision !== undefined && (existing?.revision ?? 0) !== req.expectedRevision) {
+      if (
+        req.expectedRevision !== undefined &&
+        (existing?.revision ?? 0) !== req.expectedRevision
+      ) {
         throw new MutationConflictError(
           `CAS failed for ${req.record.fragmentId}: expected ${req.expectedRevision}, actual ${existing?.revision ?? 0}`,
         );
@@ -302,7 +321,8 @@ export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryReposit
         enqueue(fragmentId, "upsert", revision);
       }
     } else if (req.kind === "mark_superseded") {
-      if (!fragmentId || !req.supersededBy) throw new Error("mark_superseded requires fragmentId+supersededBy");
+      if (!fragmentId || !req.supersededBy)
+        throw new Error("mark_superseded requires fragmentId+supersededBy");
       const existing = this.records.get(fragmentId);
       if (existing) {
         revision = existing.revision + 1;
@@ -335,9 +355,16 @@ export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryReposit
     const prior = this.candidates.get(keyStr);
     if (prior) {
       if (prior.inputHash !== input.inputHash) {
-        throw new CandidateConflictError(`candidate batch ${keyStr} redelivered with different input`);
+        throw new CandidateConflictError(
+          `candidate batch ${keyStr} redelivered with different input`,
+        );
       }
-      return { receiveKey: keyStr, outcome: "replayed", candidateCount: prior.count, receivedAt: prior.receivedAt };
+      return {
+        receiveKey: keyStr,
+        outcome: "replayed",
+        candidateCount: prior.count,
+        receivedAt: prior.receivedAt,
+      };
     }
     const receivedAt = Date.now();
     this.candidates.set(keyStr, {
@@ -346,7 +373,12 @@ export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryReposit
       count: input.candidates.length,
       receivedAt,
     });
-    return { receiveKey: keyStr, outcome: "applied", candidateCount: input.candidates.length, receivedAt };
+    return {
+      receiveKey: keyStr,
+      outcome: "applied",
+      candidateCount: input.candidates.length,
+      receivedAt,
+    };
   }
 
   async candidateBatchStatus(
@@ -454,7 +486,9 @@ export class InMemoryCanonicalMemoryRepository implements CanonicalMemoryReposit
     return this.suppressions.has(fragmentId);
   }
 
-  async listSuppressions(): Promise<Array<{ fragmentId: string; principalId: string; reason: string }>> {
+  async listSuppressions(): Promise<
+    Array<{ fragmentId: string; principalId: string; reason: string }>
+  > {
     return [...this.suppressions.values()];
   }
 

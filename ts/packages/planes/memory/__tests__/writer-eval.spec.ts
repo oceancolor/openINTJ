@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  WRITER_SAMPLES,
   createFixtureWriter,
   createLlmWriter,
   createRawBaselineWriter,
@@ -7,7 +8,6 @@ import {
   sampleContext,
   sampleInput,
   validateCandidateBatch,
-  WRITER_SAMPLES,
 } from "../src/index.js";
 
 describe("G5.4 LLM writer 协议适配（stub generate，无网络）", () => {

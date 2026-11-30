@@ -9,7 +9,12 @@ describe("ProfileService F11 assertion ledger (T22/T23)", () => {
     const profile = new ProfileService();
     // P1=A（dormant），P2=B（import）→ 最新者 B 胜
     profile.upsert({ section: "preferences", key: "theme", value: "A", source: "dormant" });
-    const p2 = profile.upsert({ section: "preferences", key: "theme", value: "B", source: "import" })!;
+    const p2 = profile.upsert({
+      section: "preferences",
+      key: "theme",
+      value: "B",
+      source: "import",
+    })!;
     // import 层在 dormant 之上需要绕过 user 守卫——两者都非 user，最新 appliedSeq 胜
     expect(profile.get("preferences", "theme")?.value).toBe("B");
     // 撤 P2 → 回到 A

@@ -328,8 +328,15 @@ export class SqliteCanonicalMemoryStore {
     const db = this.requireDb();
     const tx = db.transaction((input: unknown) => {
       const r = input as CanonicalMutationRequest;
-      const prior = db.prepare("SELECT * FROM memory_mutations WHERE writeKey = ?").get(r.writeKey) as
-        | { inputHash: string; fragmentId: string | null; resultRevision: number | null; appliedAt: number }
+      const prior = db
+        .prepare("SELECT * FROM memory_mutations WHERE writeKey = ?")
+        .get(r.writeKey) as
+        | {
+            inputHash: string;
+            fragmentId: string | null;
+            resultRevision: number | null;
+            appliedAt: number;
+          }
         | undefined;
       if (prior) {
         if (prior.inputHash !== r.inputHash) {
@@ -408,23 +415,23 @@ export class SqliteCanonicalMemoryStore {
           .get(fragmentId) as { revision: number } | undefined;
         if (existing) {
           revision = existing.revision + 1;
-          db.prepare("UPDATE memory_records SET state='tombstoned', revision=? WHERE fragmentId=?").run(
-            revision,
-            fragmentId,
-          );
+          db.prepare(
+            "UPDATE memory_records SET state='tombstoned', revision=? WHERE fragmentId=?",
+          ).run(revision, fragmentId);
           enqueue(fragmentId, "delete", revision);
         }
       } else if (r.kind === "clear_tier") {
         if (!r.tier) throw new Error("clear_tier requires tier");
         const rows = db
-          .prepare("SELECT fragmentId, revision FROM memory_records WHERE memoryType=? AND state='active'")
+          .prepare(
+            "SELECT fragmentId, revision FROM memory_records WHERE memoryType=? AND state='active'",
+          )
           .all(r.tier) as Array<{ fragmentId: string; revision: number }>;
         for (const row of rows) {
           const rev = row.revision + 1;
-          db.prepare("UPDATE memory_records SET state='tombstoned', revision=? WHERE fragmentId=?").run(
-            rev,
-            row.fragmentId,
-          );
+          db.prepare(
+            "UPDATE memory_records SET state='tombstoned', revision=? WHERE fragmentId=?",
+          ).run(rev, row.fragmentId);
           enqueue(row.fragmentId, "delete", rev);
         }
       } else if (r.kind === "reassign") {
@@ -442,7 +449,8 @@ export class SqliteCanonicalMemoryStore {
           enqueue(fragmentId, "upsert", revision);
         }
       } else if (r.kind === "mark_superseded") {
-        if (!fragmentId || !r.supersededBy) throw new Error("mark_superseded requires fragmentId+supersededBy");
+        if (!fragmentId || !r.supersededBy)
+          throw new Error("mark_superseded requires fragmentId+supersededBy");
         const existing = db
           .prepare("SELECT revision FROM memory_records WHERE fragmentId = ?")
           .get(fragmentId) as { revision: number } | undefined;
@@ -469,10 +477,21 @@ export class SqliteCanonicalMemoryStore {
   }
 
   async receiveCandidates(input: {
-    key: { sourceJournalId: string; sourceCommitId: string; consumer: string; policyVersion: string; extractionRevision: number };
+    key: {
+      sourceJournalId: string;
+      sourceCommitId: string;
+      consumer: string;
+      policyVersion: string;
+      extractionRevision: number;
+    };
     inputHash: string;
     candidates: readonly Record<string, unknown>[];
-  }): Promise<{ receiveKey: string; outcome: "applied" | "replayed"; candidateCount: number; receivedAt: number }> {
+  }): Promise<{
+    receiveKey: string;
+    outcome: "applied" | "replayed";
+    candidateCount: number;
+    receivedAt: number;
+  }> {
     const db = this.requireDb();
     const receiveKey = [
       input.key.sourceJournalId,
@@ -481,7 +500,9 @@ export class SqliteCanonicalMemoryStore {
       input.key.policyVersion,
       String(input.key.extractionRevision),
     ].join(":");
-    const prior = db.prepare("SELECT * FROM memory_candidates WHERE receiveKey = ?").get(receiveKey) as
+    const prior = db
+      .prepare("SELECT * FROM memory_candidates WHERE receiveKey = ?")
+      .get(receiveKey) as
       | { inputHash: string; candidateCount: number; receivedAt: number }
       | undefined;
     if (prior) {
@@ -490,34 +511,69 @@ export class SqliteCanonicalMemoryStore {
           `candidate batch ${receiveKey} redelivered with different input`,
         );
       }
-      return { receiveKey, outcome: "replayed", candidateCount: prior.candidateCount, receivedAt: prior.receivedAt };
+      return {
+        receiveKey,
+        outcome: "replayed",
+        candidateCount: prior.candidateCount,
+        receivedAt: prior.receivedAt,
+      };
     }
     const now = Date.now();
     db.prepare(
       "INSERT INTO memory_candidates (receiveKey, inputHash, status, candidateCount, payloadJson, receivedAt) VALUES (?, ?, 'received', ?, ?, ?)",
-    ).run(receiveKey, input.inputHash, input.candidates.length, JSON.stringify(input.candidates), now);
-    return { receiveKey, outcome: "applied", candidateCount: input.candidates.length, receivedAt: now };
+    ).run(
+      receiveKey,
+      input.inputHash,
+      input.candidates.length,
+      JSON.stringify(input.candidates),
+      now,
+    );
+    return {
+      receiveKey,
+      outcome: "applied",
+      candidateCount: input.candidates.length,
+      receivedAt: now,
+    };
   }
 
-  async candidateBatchStatus(
-    key: { sourceJournalId: string; sourceCommitId: string; consumer: string; policyVersion: string; extractionRevision: number },
-  ): Promise<{ status: string; candidateCount: number } | undefined> {
+  async candidateBatchStatus(key: {
+    sourceJournalId: string;
+    sourceCommitId: string;
+    consumer: string;
+    policyVersion: string;
+    extractionRevision: number;
+  }): Promise<{ status: string; candidateCount: number } | undefined> {
     const db = this.requireDb();
-    const receiveKey = [key.sourceJournalId, key.sourceCommitId, key.consumer, key.policyVersion, String(key.extractionRevision)].join(":");
-    const row = db.prepare("SELECT status, candidateCount FROM memory_candidates WHERE receiveKey = ?").get(receiveKey) as
-      | { status: string; candidateCount: number }
-      | undefined;
+    const receiveKey = [
+      key.sourceJournalId,
+      key.sourceCommitId,
+      key.consumer,
+      key.policyVersion,
+      String(key.extractionRevision),
+    ].join(":");
+    const row = db
+      .prepare("SELECT status, candidateCount FROM memory_candidates WHERE receiveKey = ?")
+      .get(receiveKey) as { status: string; candidateCount: number } | undefined;
     return row;
   }
 
-  async upsertCandidateOutcomes(records: readonly CanonicalCandidateOutcomeRecord[]): Promise<void> {
+  async upsertCandidateOutcomes(
+    records: readonly CanonicalCandidateOutcomeRecord[],
+  ): Promise<void> {
     const db = this.requireDb();
     const stmt = db.prepare(
       "INSERT INTO memory_candidate_outcomes (candidateId, receiveKey, status, reasonsJson, candidateJson, updatedAt) VALUES (?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT(candidateId) DO UPDATE SET receiveKey = excluded.receiveKey, status = excluded.status, reasonsJson = excluded.reasonsJson, candidateJson = excluded.candidateJson, updatedAt = excluded.updatedAt",
     );
     for (const r of records) {
-      stmt.run(r.candidateId, r.receiveKey, r.status, JSON.stringify(r.reasons), r.candidateJson, r.updatedAt);
+      stmt.run(
+        r.candidateId,
+        r.receiveKey,
+        r.status,
+        JSON.stringify(r.reasons),
+        r.candidateJson,
+        r.updatedAt,
+      );
     }
   }
 
@@ -557,7 +613,9 @@ export class SqliteCanonicalMemoryStore {
     return opts?.limit ? mapped.slice(0, opts.limit) : mapped;
   }
 
-  async candidateOutcome(candidateId: string): Promise<CanonicalCandidateOutcomeRecord | undefined> {
+  async candidateOutcome(
+    candidateId: string,
+  ): Promise<CanonicalCandidateOutcomeRecord | undefined> {
     const db = this.requireDb();
     const row = db
       .prepare(
@@ -595,10 +653,19 @@ export class SqliteCanonicalMemoryStore {
     db.prepare(
       "INSERT INTO memory_writer_stats (policyVersion, processedTurns, emptyTurns, deadLetters, candidatesNominated, startedAt, updatedAt) VALUES (?, 1, ?, ?, ?, ?, ?) " +
         "ON CONFLICT(policyVersion) DO UPDATE SET processedTurns = processedTurns + 1, emptyTurns = emptyTurns + excluded.emptyTurns, deadLetters = deadLetters + excluded.deadLetters, candidatesNominated = candidatesNominated + excluded.candidatesNominated, updatedAt = excluded.updatedAt",
-    ).run(stat.policyVersion, stat.empty ? 1 : 0, stat.deadLetter ? 1 : 0, stat.candidates, stat.at, stat.at);
+    ).run(
+      stat.policyVersion,
+      stat.empty ? 1 : 0,
+      stat.deadLetter ? 1 : 0,
+      stat.candidates,
+      stat.at,
+      stat.at,
+    );
   }
 
-  async writerPipelineStats(policyVersion: string): Promise<CanonicalWriterPipelineStats | undefined> {
+  async writerPipelineStats(
+    policyVersion: string,
+  ): Promise<CanonicalWriterPipelineStats | undefined> {
     const all = await this.listWriterPipelineStats();
     return all.find((s) => s.policyVersion === policyVersion);
   }
@@ -624,7 +691,9 @@ export class SqliteCanonicalMemoryStore {
   async pendingIndexJobs(limit = 100): Promise<CanonicalIndexJob[]> {
     const db = this.requireDb();
     const rows = db
-      .prepare("SELECT * FROM memory_index_outbox WHERE appliedAt IS NULL ORDER BY jobId ASC LIMIT ?")
+      .prepare(
+        "SELECT * FROM memory_index_outbox WHERE appliedAt IS NULL ORDER BY jobId ASC LIMIT ?",
+      )
       .all(limit) as Array<Record<string, unknown>>;
     return rows.map((r) => ({
       jobId: Number(r.jobId),
@@ -646,7 +715,9 @@ export class SqliteCanonicalMemoryStore {
 
   async markIndexJobFailed(jobId: number, error: string): Promise<void> {
     this.requireDb()
-      .prepare("UPDATE memory_index_outbox SET attempts = attempts + 1, lastError = ? WHERE jobId = ?")
+      .prepare(
+        "UPDATE memory_index_outbox SET attempts = attempts + 1, lastError = ? WHERE jobId = ?",
+      )
       .run(error.slice(0, 500), jobId);
   }
 
@@ -663,7 +734,9 @@ export class SqliteCanonicalMemoryStore {
       .prepare("SELECT COUNT(*) AS c FROM memory_index_outbox WHERE appliedAt IS NULL")
       .get() as { c: number };
     const failed = db
-      .prepare("SELECT COUNT(*) AS c FROM memory_index_outbox WHERE appliedAt IS NULL AND attempts > 0")
+      .prepare(
+        "SELECT COUNT(*) AS c FROM memory_index_outbox WHERE appliedAt IS NULL AND attempts > 0",
+      )
       .get() as { c: number };
     return { pending: pending.c, failed: failed.c, generation: this.currentGeneration(db) };
   }
@@ -671,18 +744,18 @@ export class SqliteCanonicalMemoryStore {
   async startIndexGeneration(spaceFingerprint: string): Promise<number> {
     const db = this.requireDb();
     const next = this.currentGeneration(db) + 1;
-    db.prepare("INSERT INTO memory_index_generations (generation, spaceFingerprint, createdAt) VALUES (?, ?, ?)").run(
-      next,
-      spaceFingerprint,
-      Date.now(),
-    );
+    db.prepare(
+      "INSERT INTO memory_index_generations (generation, spaceFingerprint, createdAt) VALUES (?, ?, ?)",
+    ).run(next, spaceFingerprint, Date.now());
     return next;
   }
 
   async indexGenerationFingerprint(): Promise<string | undefined> {
     const db = this.requireDb();
     const row = db
-      .prepare("SELECT spaceFingerprint FROM memory_index_generations ORDER BY generation DESC LIMIT 1")
+      .prepare(
+        "SELECT spaceFingerprint FROM memory_index_generations ORDER BY generation DESC LIMIT 1",
+      )
       .get() as { spaceFingerprint: string } | undefined;
     return row?.spaceFingerprint;
   }
@@ -696,7 +769,9 @@ export class SqliteCanonicalMemoryStore {
 
   async bumpMemoryEpoch(): Promise<number> {
     const db = this.requireDb();
-    db.prepare("UPDATE memory_control SET epoch = epoch + 1, updatedAt = ? WHERE id = 1").run(Date.now());
+    db.prepare("UPDATE memory_control SET epoch = epoch + 1, updatedAt = ? WHERE id = 1").run(
+      Date.now(),
+    );
     return this.memoryEpoch();
   }
 
@@ -715,8 +790,12 @@ export class SqliteCanonicalMemoryStore {
     return row !== undefined;
   }
 
-  async listSuppressions(): Promise<Array<{ fragmentId: string; principalId: string; reason: string }>> {
-    return this.requireDb().prepare("SELECT fragmentId, principalId, reason FROM memory_suppressions").all() as Array<{
+  async listSuppressions(): Promise<
+    Array<{ fragmentId: string; principalId: string; reason: string }>
+  > {
+    return this.requireDb()
+      .prepare("SELECT fragmentId, principalId, reason FROM memory_suppressions")
+      .all() as Array<{
       fragmentId: string;
       principalId: string;
       reason: string;
@@ -744,16 +823,19 @@ export class SqliteCanonicalMemoryStore {
         .get(fragmentId) as { revision: number } | undefined;
       if (existing) {
         const revision = existing.revision + 1;
-        db.prepare("UPDATE memory_records SET state='tombstoned', revision=? WHERE fragmentId=?").run(
-          revision,
-          fragmentId,
-        );
+        db.prepare(
+          "UPDATE memory_records SET state='tombstoned', revision=? WHERE fragmentId=?",
+        ).run(revision, fragmentId);
         db.prepare(
           "INSERT INTO memory_index_outbox (fragmentId, kind, revision, generation, createdAt) VALUES (?, 'delete', ?, ?, ?)",
         ).run(fragmentId, revision, this.currentGeneration(db), now);
       }
-      db.prepare("UPDATE memory_control SET epoch = epoch + 1, updatedAt = ? WHERE id = 1").run(now);
-      const row = db.prepare("SELECT epoch FROM memory_control WHERE id = 1").get() as { epoch: number };
+      db.prepare("UPDATE memory_control SET epoch = epoch + 1, updatedAt = ? WHERE id = 1").run(
+        now,
+      );
+      const row = db.prepare("SELECT epoch FROM memory_control WHERE id = 1").get() as {
+        epoch: number;
+      };
       return { epoch: row.epoch };
     });
     return tx(input);

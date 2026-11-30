@@ -161,8 +161,7 @@ const launchOllamaNow = async (): Promise<OllamaCheckResponse> => {
   if (!exe) {
     return {
       ...before,
-      launchError:
-        "未找到 ollama 可执行文件（请先安装 Ollama，或手动启动后点重新自检）。",
+      launchError: "未找到 ollama 可执行文件（请先安装 Ollama，或手动启动后点重新自检）。",
     };
   }
   try {
@@ -566,7 +565,12 @@ void app
         console.error("[OpenINTJ desktop] agent reload failed; restoring previous agent", error);
         agent = previous;
         if (previous && mainWindow && !mainWindow.isDestroyed()) {
-          ipcRegistration = registerIpcHandlers(previous, mainWindow.webContents, undefined, ipcDeps);
+          ipcRegistration = registerIpcHandlers(
+            previous,
+            mainWindow.webContents,
+            undefined,
+            ipcDeps,
+          );
           try {
             previous.scheduler.start();
           } catch {

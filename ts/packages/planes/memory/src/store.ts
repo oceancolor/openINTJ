@@ -297,7 +297,10 @@ export class MemoryStore {
    * 并移出三层（所有召回入口即刻不可见），新值保持 replacement 自身的 tier。
    * 返回被取代的旧 fragment（不存在时 undefined）。
    */
-  supersedeFragment(oldFragmentId: string, replacement: MemoryFragment): MemoryFragment | undefined {
+  supersedeFragment(
+    oldFragmentId: string,
+    replacement: MemoryFragment,
+  ): MemoryFragment | undefined {
     for (const list of [this.shortTerm, this.working, this.longTerm]) {
       const idx = list.findIndex((f) => f.fragmentId === oldFragmentId);
       if (idx >= 0) {

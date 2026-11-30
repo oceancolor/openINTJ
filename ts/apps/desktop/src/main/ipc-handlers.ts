@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type FSWatcher, watch } from "node:fs";
-import {
-  type JournalTurnContext,
-  type SlashCommandContext,
-  deriveHistory,
-} from "@openintj/core";
+import { type JournalTurnContext, type SlashCommandContext, deriveHistory } from "@openintj/core";
 import { createToolCallGate } from "@openintj/plane-governance";
 import { createTurnCoordinator, runCompactCommand, taoStatusToTurnEnd } from "@openintj/runtime";
 import type { ScheduleTrigger } from "@openintj/scheduler";
@@ -23,7 +19,6 @@ import {
   DormantProposalDecisionSchema,
   GrantCreateRequestSchema,
   IPC,
-  SEARCH_CREDENTIAL_ID,
   IdentityAssertRequestSchema,
   IdentityConfirmRequestSchema,
   IdentityResolveRequestSchema,
@@ -32,6 +27,7 @@ import {
   ModelCredentialSetSchema,
   type OllamaCheckResponse,
   ProfileUpsertRequestSchema,
+  SEARCH_CREDENTIAL_ID,
   ScheduleAddRequestSchema,
   ScheduleUpdateRequestSchema,
   SkillListRequestSchema,
@@ -57,9 +53,9 @@ import {
 } from "../shared/workspace-view.js";
 import type { DesktopAgent } from "./agent.js";
 import { requestsFileArtifact, resolveHostArtifactFallback } from "./artifact-fallback.js";
-import { serializePlanForClient } from "./explicit-plan.js";
 import type { ConfigService } from "./config-store.js";
 import type { CredentialStore } from "./credential-store.js";
+import { serializePlanForClient } from "./explicit-plan.js";
 import type { ModelRegistry } from "./model-registry.js";
 import type { WorkbenchStore } from "./workbench-store.js";
 import {
@@ -856,9 +852,7 @@ export const registerIpcHandlers = (
         // facade with an explicit origin — never a silent direct write.
         const callOpts = {
           origin: "host_fallback" as const,
-          ...(journalCtx
-            ? { runId: `run:${journalCtx.conversationId}:${journalCtx.turnId}` }
-            : {}),
+          ...(journalCtx ? { runId: `run:${journalCtx.conversationId}:${journalCtx.turnId}` } : {}),
           signal: controller.signal,
         };
         const writeResult =
@@ -1002,10 +996,14 @@ export const registerIpcHandlers = (
 
   const candidateDecision = async (
     raw: unknown,
-    decide: (candidateId: string) => Promise<{ candidateId: string; status: string; fragmentId?: string } | { error: string }>,
+    decide: (
+      candidateId: string,
+    ) => Promise<{ candidateId: string; status: string; fragmentId?: string } | { error: string }>,
   ): Promise<{ candidateId: string; status: string; fragmentId?: string } | { error: string }> => {
     const candidateId =
-      typeof raw === "object" && raw !== null ? (raw as { candidateId?: unknown }).candidateId : undefined;
+      typeof raw === "object" && raw !== null
+        ? (raw as { candidateId?: unknown }).candidateId
+        : undefined;
     if (typeof candidateId !== "string" || candidateId.length === 0) {
       return { error: "invalid_request" };
     }

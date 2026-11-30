@@ -27,14 +27,10 @@ const ollamaGenerate = async (prompt: string): Promise<string> => {
 };
 
 describe.skipIf(!enabled)("G5.4 live writer eval (manual)", () => {
-  it(
-    `通用 writer (${model}) 跑 §10 样本集`,
-    async () => {
-      const writer = createLlmWriter({ writerId: `llm:${model}`, generate: ollamaGenerate });
-      const report = await evaluateWriter(writer);
-      console.log(JSON.stringify(report, null, 2));
-      expect(report.totals.samples).toBeGreaterThan(0);
-    },
-    600_000,
-  );
+  it(`通用 writer (${model}) 跑 §10 样本集`, async () => {
+    const writer = createLlmWriter({ writerId: `llm:${model}`, generate: ollamaGenerate });
+    const report = await evaluateWriter(writer);
+    console.log(JSON.stringify(report, null, 2));
+    expect(report.totals.samples).toBeGreaterThan(0);
+  }, 600_000);
 });

@@ -580,7 +580,10 @@ describe("TaoLoop.run (single iteration)", () => {
       },
     };
     await expect(
-      tao.run("again", { history, journal: { conversationId: "c1", turnId: "turn-2", sink: throwingSink } }),
+      tao.run("again", {
+        history,
+        journal: { conversationId: "c1", turnId: "turn-2", sink: throwingSink },
+      }),
     ).resolves.toMatchObject({ finalAnswer: "found" });
   });
 

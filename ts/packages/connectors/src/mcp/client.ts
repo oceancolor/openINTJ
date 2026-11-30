@@ -119,7 +119,10 @@ export class McpClient {
         typeof part.data === "string" &&
         part.data.length > 0
       ) {
-        const mime = typeof part.mimeType === "string" && part.mimeType ? part.mimeType : "application/octet-stream";
+        const mime =
+          typeof part.mimeType === "string" && part.mimeType
+            ? part.mimeType
+            : "application/octet-stream";
         return {
           type: part.type,
           data: part.data,
@@ -137,7 +140,9 @@ export class McpClient {
       .map((part) => part.text as string);
     const dataHints = content
       .filter((part) => part.dataUrl)
-      .map((part) => `[${part.type}:${part.mimeType ?? "bin"} dataUrl length=${part.dataUrl!.length}]`);
+      .map(
+        (part) => `[${part.type}:${part.mimeType ?? "bin"} dataUrl length=${part.dataUrl!.length}]`,
+      );
     const text = [...textParts, ...dataHints].join("\n");
     return { text, isError: result.isError === true, raw: result, content };
   }

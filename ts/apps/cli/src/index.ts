@@ -209,7 +209,9 @@ program
     process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
   });
 
-const memory = program.command("memory").description("P2-4 影子记忆候选人审（需 OPENINTJ_DATA_DIR + canonical）");
+const memory = program
+  .command("memory")
+  .description("P2-4 影子记忆候选人审（需 OPENINTJ_DATA_DIR + canonical）");
 
 memory
   .command("status")
@@ -262,7 +264,9 @@ memory
       const out = await agent.persistentStore.reviewMemoryCandidate(id, "approve", "cli-user");
       process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
     } catch (error) {
-      process.stderr.write(kleur.red(`${error instanceof Error ? error.message : String(error)}\n`));
+      process.stderr.write(
+        kleur.red(`${error instanceof Error ? error.message : String(error)}\n`),
+      );
       process.exitCode = 1;
     }
   });
@@ -282,7 +286,9 @@ memory
       const out = await agent.persistentStore.reviewMemoryCandidate(id, "reject", "cli-user");
       process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
     } catch (error) {
-      process.stderr.write(kleur.red(`${error instanceof Error ? error.message : String(error)}\n`));
+      process.stderr.write(
+        kleur.red(`${error instanceof Error ? error.message : String(error)}\n`),
+      );
       process.exitCode = 1;
     }
   });

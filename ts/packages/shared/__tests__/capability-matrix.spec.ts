@@ -20,9 +20,7 @@ describe("P1-8 capability × host matrix", () => {
     );
     for (const cap of caps) {
       for (const host of ["cli", "server", "desktop"] as HostId[]) {
-        expect(["available", "opt_in", "absent", "partial"]).toContain(
-          capabilityStatus(cap, host),
-        );
+        expect(["available", "opt_in", "absent", "partial"]).toContain(capabilityStatus(cap, host));
       }
     }
   });

@@ -115,7 +115,11 @@ export const hashEvidenceText = (text: string): string =>
   createHash("sha256").update(text, "utf8").digest("hex");
 
 /** host 生成候选身份：模型自报 candidateId 一律被覆盖（T27 协议一致性基础）。 */
-export const hostCandidateId = (extractionRevision: number, inputHash: string, ordinal: number): string =>
+export const hostCandidateId = (
+  extractionRevision: number,
+  inputHash: string,
+  ordinal: number,
+): string =>
   `cand_${createHash("sha256")
     .update(`${extractionRevision}:${inputHash}:${ordinal}`, "utf8")
     .digest("hex")
@@ -175,7 +179,11 @@ const SENSITIVE_PATTERNS: readonly RegExp[] = [
 const containsSensitive = (content: string): boolean =>
   SENSITIVE_PATTERNS.some((pattern) => pattern.test(content));
 
-const rejected = (candidateId: string, code: CandidateRejectionCode | CandidateConflictCode, conflicted = false): CandidateValidation => ({
+const rejected = (
+  candidateId: string,
+  code: CandidateRejectionCode | CandidateConflictCode,
+  conflicted = false,
+): CandidateValidation => ({
   candidateId,
   status: conflicted ? "conflicted" : "rejected",
   reasons: [code],
@@ -219,7 +227,10 @@ export const validateCandidate = (
   if (!ctx.allowedKinds.includes(c.kind)) return rejected(candidateId, "KIND_NOT_ALLOWED");
   if (containsSensitive(c.content)) return rejected(candidateId, "SENSITIVE_CONTENT");
 
-  if (c.proposedValidity?.validFromMs !== undefined && c.proposedValidity?.validUntilMs !== undefined) {
+  if (
+    c.proposedValidity?.validFromMs !== undefined &&
+    c.proposedValidity?.validUntilMs !== undefined
+  ) {
     if (c.proposedValidity.validUntilMs <= c.proposedValidity.validFromMs) {
       return rejected(candidateId, "VALIDITY_INVALID");
     }
@@ -249,7 +260,11 @@ export const validateCandidate = (
   if (target && target.assertion === "user") {
     return rejected(candidateId, "USER_VALUE_PROTECTED");
   }
-  if (target?.canonicalKey && ctx.userOwnedKeys.has(target.canonicalKey) && target.assertion !== "user") {
+  if (
+    target?.canonicalKey &&
+    ctx.userOwnedKeys.has(target.canonicalKey) &&
+    target.assertion !== "user"
+  ) {
     return rejected(candidateId, "USER_VALUE_PROTECTED");
   }
 

@@ -6,7 +6,9 @@ describe("G5.3 技能验证器（工具证据为主 + 用户反馈覆盖）", ()
     expect(
       verifySkillOutcome({
         status: "completed",
-        toolOutcomes: [{ toolName: "write_file", businessStatus: "success", evidenceStatus: "verified" }],
+        toolOutcomes: [
+          { toolName: "write_file", businessStatus: "success", evidenceStatus: "verified" },
+        ],
       }),
     ).toEqual({ verified: true, source: "tool_evidence", reason: "verified_tool_evidence" });
   });
@@ -40,11 +42,15 @@ describe("G5.3 技能验证器（工具证据为主 + 用户反馈覆盖）", ()
   });
 
   it("非 completed 不 verified；用户正反馈可独立构成 verified；负反馈一票否决", () => {
-    expect(verifySkillOutcome({ status: "failed", toolOutcomes: [], feedback: "positive" })).toMatchObject({
+    expect(
+      verifySkillOutcome({ status: "failed", toolOutcomes: [], feedback: "positive" }),
+    ).toMatchObject({
       verified: false,
       reason: "status_not_completed",
     });
-    expect(verifySkillOutcome({ status: "completed", toolOutcomes: [], feedback: "positive" })).toEqual({
+    expect(
+      verifySkillOutcome({ status: "completed", toolOutcomes: [], feedback: "positive" }),
+    ).toEqual({
       verified: true,
       source: "user_feedback",
       reason: "verified_user_feedback",
@@ -63,7 +69,9 @@ describe("G5.3 反馈事后追认 (recordFeedbackForSelection)", () => {
   it("未验证 completed + 事后正反馈 → 补升权 + 进 buffer，一次性", () => {
     const rt = new SkillLearningRuntime();
     const id = rt.beginSelection(["s1"])!;
-    expect(rt.recordOutcomeForSelection(id, { status: "completed", verified: false, query: "q" })).toBe(true);
+    expect(
+      rt.recordOutcomeForSelection(id, { status: "completed", verified: false, query: "q" }),
+    ).toBe(true);
     expect(rt.weightFor("s1")).toBe(0);
     expect(rt.bufferedCount()).toBe(0);
 

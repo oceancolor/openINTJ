@@ -40,6 +40,7 @@ import {
   type MemoryQueryResult,
   type ModelCredentialSet,
   type ModelProfile,
+  type OllamaCheckResponse,
   type ProfileEntryView,
   type ProfileUpsertRequest,
   type ScheduleAddRequest,
@@ -53,7 +54,6 @@ import {
   type SkillListRequest,
   type SkillListResponse,
   type SkillProposalDecision,
-  type OllamaCheckResponse,
   type StatusResponse,
   type SubagentRecordView,
   type SyncApplyReportView,
@@ -401,9 +401,7 @@ const api = {
     return ipcRenderer.invoke(IPC.WORKSPACE_REVEAL, req ?? {});
   },
   /** 在工作区内建目录（任务同名文件工作区）。 */
-  workspaceMkdir(
-    req: WorkspaceMkdirRequest,
-  ): Promise<WorkspaceMkdirResponse | WorkspaceError> {
+  workspaceMkdir(req: WorkspaceMkdirRequest): Promise<WorkspaceMkdirResponse | WorkspaceError> {
     return ipcRenderer.invoke(IPC.WORKSPACE_MKDIR, req);
   },
   /** 工作区内目录改名（任务改名同步）。 */

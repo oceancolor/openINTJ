@@ -44,9 +44,7 @@ export const deriveHistory = (events: readonly JournalEvent[]): ChatMessage[] =>
   }
 
   const completed = new Set(
-    order.filter((turnId) =>
-      (byTurn.get(turnId) ?? []).some((event) => event.type === "turn.end"),
-    ),
+    order.filter((turnId) => (byTurn.get(turnId) ?? []).some((event) => event.type === "turn.end")),
   );
   const coveredTurns = new Set<string>();
   let latestSummary: string | undefined;
@@ -173,9 +171,7 @@ export const deriveTrajectory = (events: readonly JournalEvent[]): DerivedTrajec
         event.type === "plan.created"
           ? [
               `目标：${event.goal}`,
-              ...event.steps.map(
-                (s, i) => `${i + 1}. ${s.title}（验收：${s.acceptance}）`,
-              ),
+              ...event.steps.map((s, i) => `${i + 1}. ${s.title}（验收：${s.acceptance}）`),
             ].join("\n")
           : event.type === "react.thought" || event.type === "assistant"
             ? event.content

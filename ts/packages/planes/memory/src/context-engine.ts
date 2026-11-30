@@ -12,9 +12,9 @@ import {
 } from "@openintj/core";
 import { MemoryRetriever, type RankedMemory } from "./retriever.js";
 import { type MemoryScope, isFragmentVisibleToScope } from "./scope.js";
-import { isCurrentlyValid } from "./validity.js";
 import { ShaderPipeline } from "./shader/pipeline.js";
 import type { MemoryStore } from "./store.js";
+import { isCurrentlyValid } from "./validity.js";
 
 export interface ContextEngineOpts {
   store: MemoryStore;

@@ -103,9 +103,7 @@ export const TrajectoryPanel: React.FC<{ entries: TrajectoryEntry[] }> = ({ entr
                 <span className="ml-1.5 font-mono text-[10px] font-normal text-faint">
                   {new Date(e.ts).toLocaleTimeString()}
                 </span>
-                {searchHit ? (
-                  <span className="ml-1.5 text-[10px] text-moss">search</span>
-                ) : null}
+                {searchHit ? <span className="ml-1.5 text-[10px] text-moss">search</span> : null}
               </div>
               {searchHit ? (
                 <SearchObservation hit={searchHit} />

@@ -188,20 +188,11 @@ export interface LlmClient {
   ): Promise<string>;
   getStatus(): LlmStatus;
   /** Optional image generation — prefer this over duck-typing `.inner`. */
-  generateImage?(
-    prompt: string,
-    opts?: MediaGenerationOptions,
-  ): Promise<MediaGenerationResult>;
+  generateImage?(prompt: string, opts?: MediaGenerationOptions): Promise<MediaGenerationResult>;
   /** P2-6 optional video generation (explicit; no duck typing). */
-  generateVideo?(
-    prompt: string,
-    opts?: MediaGenerationOptions,
-  ): Promise<MediaGenerationResult>;
+  generateVideo?(prompt: string, opts?: MediaGenerationOptions): Promise<MediaGenerationResult>;
   /** P2-6 optional 3D generation (explicit; no duck typing). */
-  generate3D?(
-    prompt: string,
-    opts?: MediaGenerationOptions,
-  ): Promise<MediaGenerationResult>;
+  generate3D?(prompt: string, opts?: MediaGenerationOptions): Promise<MediaGenerationResult>;
 }
 
 export interface ChatOptions {

@@ -71,9 +71,7 @@ export const TaskSidebar: React.FC<{
       ) : null}
       {!showWorkspace && props.onRenameWorkspace && current ? (
         <div className="shrink-0 border-b border-line px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-[0.13em] text-muted">
-            工作区
-          </div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.13em] text-muted">工作区</div>
           <div className="mt-0.5 flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-ink" title={current.rootPath}>
               {current.name}

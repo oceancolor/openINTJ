@@ -156,9 +156,10 @@ export const MemoryPanel: React.FC = () => {
         </div>
         {status ? (
           <div className="text-muted leading-relaxed">
-            有效 {status.activeCount} · 已遗忘 {status.tombstonedCount} · 隔离 {status.quarantinedCount} ·
-            已取代 {status.supersededCount} · 抑制 {status.suppressedCount} · epoch {status.memoryEpoch} ·
-            索引待投影 {status.index.pending}/失败 {status.index.failed}（第 {status.index.generation} 代）
+            有效 {status.activeCount} · 已遗忘 {status.tombstonedCount} · 隔离{" "}
+            {status.quarantinedCount} · 已取代 {status.supersededCount} · 抑制{" "}
+            {status.suppressedCount} · epoch {status.memoryEpoch} · 索引待投影{" "}
+            {status.index.pending}/失败 {status.index.failed}（第 {status.index.generation} 代）
           </div>
         ) : (
           <div className="text-muted">状态加载中…</div>
@@ -166,8 +167,8 @@ export const MemoryPanel: React.FC = () => {
         {status?.writerStats && status.writerStats.length > 0
           ? status.writerStats.map((w) => (
               <div key={w.policyVersion} className="text-muted leading-relaxed">
-                影子 writer[{w.policyVersion}]：已处理 {w.processedTurns} 轮 · 空转 {w.emptyTurns} · 死信{" "}
-                {w.deadLetters} · 提名 {w.candidatesNominated} 条（自{" "}
+                影子 writer[{w.policyVersion}]：已处理 {w.processedTurns} 轮 · 空转 {w.emptyTurns} ·
+                死信 {w.deadLetters} · 提名 {w.candidatesNominated} 条（自{" "}
                 {new Date(w.startedAt).toLocaleDateString()}）
               </div>
             ))
@@ -178,7 +179,9 @@ export const MemoryPanel: React.FC = () => {
       <div className="shrink-0 max-h-64 overflow-y-auto p-2 border-b border-line space-y-2">
         <div className="text-muted">待审候选（{pending.length}）——通过后才由系统写入正式记忆</div>
         {pending.length === 0 ? (
-          <div className="text-muted">暂无待审候选。对话中说「记住：…」或「我偏好…」会产生影子候选。</div>
+          <div className="text-muted">
+            暂无待审候选。对话中说「记住：…」或「我偏好…」会产生影子候选。
+          </div>
         ) : (
           pending.map((c) => {
             const body = parseCandidate(c.candidateJson);
@@ -189,8 +192,12 @@ export const MemoryPanel: React.FC = () => {
                   <span>{body.operation ?? "add"}</span>
                   {body.sourceRefs ? <span>证据 {body.sourceRefs.length} 条</span> : null}
                 </div>
-                <div className="text-ink whitespace-pre-wrap break-words mt-0.5">{body.content ?? ""}</div>
-                {body.rationale ? <div className="text-muted mt-0.5">理由：{body.rationale}</div> : null}
+                <div className="text-ink whitespace-pre-wrap break-words mt-0.5">
+                  {body.content ?? ""}
+                </div>
+                {body.rationale ? (
+                  <div className="text-muted mt-0.5">理由：{body.rationale}</div>
+                ) : null}
                 <div className="flex gap-2 mt-1">
                   <button
                     type="button"
@@ -219,7 +226,9 @@ export const MemoryPanel: React.FC = () => {
               const body = parseCandidate(c.candidateJson);
               return (
                 <div key={c.candidateId} className="text-muted">
-                  <span className="px-1 rounded bg-inset">{STATUS_LABEL[c.status] ?? c.status}</span>{" "}
+                  <span className="px-1 rounded bg-inset">
+                    {STATUS_LABEL[c.status] ?? c.status}
+                  </span>{" "}
                   {body.content ?? ""}
                   {c.reasons.length > 0 ? <span>（{c.reasons.join(", ")}）</span> : null}
                 </div>

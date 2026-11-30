@@ -103,7 +103,9 @@ export class MemoryHybridIndex {
   ): MemoryHybridHit[] {
     const topK = opts.topK ?? 10;
     const hasFilter =
-      (opts.memoryTypes?.length ?? 0) > 0 || (opts.taskTags?.length ?? 0) > 0 || opts.filter !== undefined;
+      (opts.memoryTypes?.length ?? 0) > 0 ||
+      (opts.taskTags?.length ?? 0) > 0 ||
+      opts.filter !== undefined;
     // 有过滤时过量取回（共享索引含全量），筛完再 slice。
     const fetch = hasFilter ? Math.max(topK * 4, this.retriever.size) : topK;
     let hits = this.retriever.search(query, queryVector, fetch, opts.config);

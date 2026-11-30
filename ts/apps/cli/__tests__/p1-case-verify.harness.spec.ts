@@ -8,11 +8,8 @@ import { join } from "node:path";
 import { ControlPlane, GoalParser, Planner } from "@openintj/plane-control";
 import { enforceProductBehaviorAnswer } from "@openintj/shared";
 import { afterAll, describe, expect, it } from "vitest";
+import { mimeForPath, previewKindForPath } from "../../desktop/src/shared/workspace-view.js";
 import { assembleAgent } from "../src/agent.js";
-import {
-  mimeForPath,
-  previewKindForPath,
-} from "../../desktop/src/shared/workspace-view.js";
 
 const tmpDirs: string[] = [];
 afterAll(() => {
@@ -123,9 +120,7 @@ describe("P1 case 实测验证", () => {
     });
     expect(dispatched?.command.target).toBe("search");
 
-    const createPlan = planner.createPlan(
-      new GoalParser().parse('请创建 "alpha.ts" 和 "beta.ts"'),
-    );
+    const createPlan = planner.createPlan(new GoalParser().parse('请创建 "alpha.ts" 和 "beta.ts"'));
     expect(createPlan.getReadySteps().length).toBeGreaterThanOrEqual(2);
     for (const step of createPlan.getReadySteps()) {
       const r = await agent.execution.toolHub.call(step.action, step.params ?? {});

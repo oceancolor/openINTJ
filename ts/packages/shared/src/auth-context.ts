@@ -61,9 +61,7 @@ export const resolveAuthContextFromBearer = (
 };
 
 /** Local / CLI sessions without HTTP bearer. */
-export const localAuthContext = (
-  principalId = "local-user",
-): AuthContext => ({
+export const localAuthContext = (principalId = "local-user"): AuthContext => ({
   principalId,
   source: "local",
 });

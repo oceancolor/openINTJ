@@ -19,9 +19,9 @@ import {
 import { AgentContextBar } from "./components/AgentContextBar.js";
 import { ApprovalBanner } from "./components/ApprovalBanner.js";
 import { type ChatMessage, ChatPanel } from "./components/ChatPanel.js";
+import { ConfirmDialog } from "./components/ConfirmDialog.js";
 import { DormantPanel } from "./components/DormantPanel.js";
 import { IdentityPanel } from "./components/IdentityPanel.js";
-import { ConfirmDialog } from "./components/ConfirmDialog.js";
 import { MemoryPanel } from "./components/MemoryPanel.js";
 import { NameDialog } from "./components/NameDialog.js";
 import { OllamaBanner } from "./components/OllamaBanner.js";
@@ -34,7 +34,7 @@ import { SystemPanel } from "./components/SystemPanel.js";
 import { TaskSidebar } from "./components/TaskSidebar.js";
 import { TimelinePanel } from "./components/TimelinePanel.js";
 import { TitleBar } from "./components/TitleBar.js";
-import { type TrajectoryEntry } from "./components/TrajectoryPanel.js";
+import type { TrajectoryEntry } from "./components/TrajectoryPanel.js";
 import { UpdateBanner } from "./components/UpdateBanner.js";
 import { FilePreview, WorkspaceWorkbench, desktopWorkspaceClient } from "./workspace/index.js";
 import "./types.js";
@@ -99,6 +99,7 @@ const Splitter: React.FC<SplitterProps> = ({
 }) => {
   const vertical = orientation === "vertical";
   return (
+    // biome-ignore lint/a11y/useSemanticElements: custom split-pane handle needs div + keyboard arrows, not <hr>
     <div
       role="separator"
       aria-orientation={orientation}
@@ -126,7 +127,9 @@ const Splitter: React.FC<SplitterProps> = ({
             ? "absolute inset-y-0 left-1/2 w-px -translate-x-1/2 "
             : "absolute inset-x-0 top-1/2 h-px -translate-y-1/2 ") +
           "bg-line transition-all group-hover:bg-[#8f7fe0] group-focus-visible:bg-[#8f7fe0] " +
-          (vertical ? "group-hover:w-[3px] group-focus-visible:w-[3px]" : "group-hover:h-[3px] group-focus-visible:h-[3px]")
+          (vertical
+            ? "group-hover:w-[3px] group-focus-visible:w-[3px]"
+            : "group-hover:h-[3px] group-focus-visible:h-[3px]")
         }
       />
     </div>
@@ -179,11 +182,7 @@ export const App = (): JSX.Element => {
     initialValue: string;
     resolve: (value: string | null) => void;
   } | null>(null);
-  const askName = (
-    title: string,
-    initialValue: string,
-    label?: string,
-  ): Promise<string | null> =>
+  const askName = (title: string, initialValue: string, label?: string): Promise<string | null> =>
     new Promise((resolve) => {
       setNameDialog({ title, initialValue, ...(label ? { label } : {}), resolve });
     });
@@ -511,9 +510,7 @@ export const App = (): JSX.Element => {
           : `仍未连上 Ollama：${res.reason ?? "服务未响应"}（${res.endpoint}）。`,
       );
     } catch (error) {
-      setOllamaNote(
-        `自检失败：${error instanceof Error ? error.message : String(error)}`,
-      );
+      setOllamaNote(`自检失败：${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setOllamaBusy(false);
     }
@@ -827,8 +824,7 @@ export const App = (): JSX.Element => {
   }, [workbenchLoaded, workspaces.length]);
 
   const createWorkspace = async (): Promise<
-    | { workspaceId: string; taskId: string; conversationId: string; taskTitle: string }
-    | undefined
+    { workspaceId: string; taskId: string; conversationId: string; taskTitle: string } | undefined
   > => {
     if (activeWorkspaceId) {
       const proceed = await askConfirm(
@@ -883,8 +879,7 @@ export const App = (): JSX.Element => {
         ...current,
         {
           role: "system",
-          content:
-            "工作区创建未完成：目录虽已选定，但尚未绑定为工作区。请重新打开工作区再选一次。",
+          content: "工作区创建未完成：目录虽已选定，但尚未绑定为工作区。请重新打开工作区再选一次。",
         },
       ]);
       return undefined;
@@ -1139,17 +1134,19 @@ export const App = (): JSX.Element => {
       setActiveTaskId(undefined);
       setActiveConversationId(undefined);
       setMessages([]);
-      await window.openintj.updateConfig({ activeTaskId: undefined, activeConversationId: undefined });
+      await window.openintj.updateConfig({
+        activeTaskId: undefined,
+        activeConversationId: undefined,
+      });
     }
   };
 
   /** 删除会话：消息/日志一并删；删的是当前会话则切到同任务下一个。 */
   const deleteConversation = async (selected: WorkbenchConversation): Promise<void> => {
-    const proceed = await askConfirm(
-      `删除会话「${selected.title}」`,
-      "对话记录会一并删除。",
-      { confirmLabel: "删除", danger: true },
-    );
+    const proceed = await askConfirm(`删除会话「${selected.title}」`, "对话记录会一并删除。", {
+      confirmLabel: "删除",
+      danger: true,
+    });
     if (!proceed) return;
     await window.openintj.deleteWorkbenchConversation({ id: selected.id });
     const remaining = conversations.filter((item) => item.id !== selected.id);

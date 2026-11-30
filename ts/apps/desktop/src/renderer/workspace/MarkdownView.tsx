@@ -9,10 +9,7 @@ const renderInline = (nodes: readonly MdInline[], keyPrefix: string): React.Reac
         return <React.Fragment key={key}>{node.text}</React.Fragment>;
       case "code":
         return (
-          <code
-            key={key}
-            className="px-1 py-0.5 rounded bg-inset font-mono text-ink text-[11px]"
-          >
+          <code key={key} className="px-1 py-0.5 rounded bg-inset font-mono text-ink text-[11px]">
             {node.text}
           </code>
         );

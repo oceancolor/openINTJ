@@ -229,9 +229,7 @@ export class ProfileService {
     let count = 0;
     if (parsed.version === 2) {
       // ledger 原样恢复（保留 appliedSeq/revokedAt），再恢复 suppression。
-      const valid = parsed.entries.filter(
-        (e) => PROFILE_SECTIONS.includes(e.section) && e.key,
-      );
+      const valid = parsed.entries.filter((e) => PROFILE_SECTIONS.includes(e.section) && e.key);
       this.store.replaceAll(valid);
       for (const key of parsed.dismissed ?? []) this.store.dismiss(key);
       return valid.length;

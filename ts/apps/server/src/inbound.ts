@@ -2,8 +2,8 @@ import type { AuthContext } from "@openintj/shared";
 import {
   API_TOKEN_ENV,
   INBOUND_TOKEN_ENV,
-  resolveAuthContextFromBearer,
   resolveApiOrInboundToken,
+  resolveAuthContextFromBearer,
 } from "@openintj/shared";
 import type { Context, Next } from "hono";
 
@@ -17,9 +17,7 @@ import type { Context, Next } from "hono";
 
 export { API_TOKEN_ENV, INBOUND_TOKEN_ENV };
 
-export const resolveInboundToken = (
-  env: NodeJS.ProcessEnv = process.env,
-): string | undefined => {
+export const resolveInboundToken = (env: NodeJS.ProcessEnv = process.env): string | undefined => {
   const raw = env[INBOUND_TOKEN_ENV]?.trim();
   return raw && raw.length > 0 ? raw : undefined;
 };
@@ -78,7 +76,10 @@ const extractPresentedToken = (c: Context): string | undefined => {
  * When OPENINTJ_INBOUND_TOKEN is set, require Bearer / X-OpenINTJ-Inbound-Token
  * on all inbound routes except GET /healthz (liveness only).
  */
-export const inboundAuthMiddleware = async (c: Context, next: Next): Promise<Response | void> => {
+export const inboundAuthMiddleware = async (
+  c: Context,
+  next: Next,
+): Promise<Response | undefined> => {
   const expected = resolveInboundToken();
   if (!expected) {
     await next();
@@ -107,7 +108,7 @@ export const inboundAuthMiddleware = async (c: Context, next: Next): Promise<Res
  * On success, attach AuthContext (principalId) for downstream handlers.
  * Root /healthz stays open for liveness.
  */
-export const apiAuthMiddleware = async (c: Context, next: Next): Promise<Response | void> => {
+export const apiAuthMiddleware = async (c: Context, next: Next): Promise<Response | undefined> => {
   const expected = resolveApiToken();
   if (!expected) {
     await next();

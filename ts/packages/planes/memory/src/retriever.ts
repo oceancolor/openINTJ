@@ -9,8 +9,8 @@ import {
   decayImportance,
   tokenizeLexical,
 } from "@openintj/core";
-import type { MemoryStore } from "./store.js";
 import { type MemoryScope, isFragmentVisibleToScope } from "./scope.js";
+import type { MemoryStore } from "./store.js";
 import { isCurrentlyValid } from "./validity.js";
 
 export interface RetrieveOptions {

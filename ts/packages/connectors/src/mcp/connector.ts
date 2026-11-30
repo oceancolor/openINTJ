@@ -1,9 +1,6 @@
 import type { Connector, ConnectorTool } from "../types.js";
 import { McpClient } from "./client.js";
-import {
-  type HttpSseTransportOpts,
-  createHttpSseTransport,
-} from "./http-sse-transport.js";
+import { type HttpSseTransportOpts, createHttpSseTransport } from "./http-sse-transport.js";
 import { type McpTransport, type StdioTransportOpts, createStdioTransport } from "./transport.js";
 
 export interface McpConnectorOpts {

@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 
 /**
  * 应用内确认对话框，替代 window.confirm（与 window.prompt 一样属
@@ -12,7 +12,12 @@ export const ConfirmDialog: React.FC<{
   onConfirm: () => void;
   onCancel: () => void;
 }> = (props) => (
-  <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/30" onClick={props.onCancel}>
+  // biome-ignore lint/a11y/useKeyWithClickEvents: backdrop dismiss is mouse/pointer; Escape handled on dialog panel
+  <div
+    className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/30"
+    onClick={props.onCancel}
+  >
+    {/* biome-ignore lint/a11y/useKeyWithClickEvents: stopPropagation only; keyboard via Escape below */}
     <div
       className="w-[24rem] rounded-2xl border border-line bg-white p-4 shadow-pop"
       onClick={(event) => event.stopPropagation()}
@@ -32,6 +37,7 @@ export const ConfirmDialog: React.FC<{
         </button>
         <button
           type="button"
+          // biome-ignore lint/a11y/noAutofocus: dialog primary action should receive focus on open
           autoFocus
           className={
             props.danger

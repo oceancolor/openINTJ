@@ -34,13 +34,18 @@ export class EmbeddingSpaceMismatchError extends Error {
     readonly expected: string,
     readonly actual: string,
   ) {
-    super(`embedding space mismatch: expected ${expected}, got ${actual}; rebuild the index generation`);
+    super(
+      `embedding space mismatch: expected ${expected}, got ${actual}; rebuild the index generation`,
+    );
     this.name = "EmbeddingSpaceMismatchError";
   }
 }
 
 /** 维度是硬冲突：显式报错，绝不静默截断/填充。 */
-export const assertEmbeddingCompatible = (space: EmbeddingSpace, embedder: EmbeddingProvider): void => {
+export const assertEmbeddingCompatible = (
+  space: EmbeddingSpace,
+  embedder: EmbeddingProvider,
+): void => {
   if (embedder.dimension !== space.dimension) {
     throw new EmbeddingSpaceMismatchError(
       embeddingSpaceFingerprint(space),

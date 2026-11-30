@@ -1,4 +1,3 @@
-import type { CandidateOutcomeRecord } from "./canonical.js";
 import {
   type AutoApplyAuditEntry,
   type AutoApplyReport,
@@ -8,6 +7,7 @@ import {
   resolveAutoApplyPolicy,
   resolveFieldDeadlineMs,
 } from "./activation-gate.js";
+import type { CandidateOutcomeRecord } from "./canonical.js";
 
 export const AUTO_APPLY_PRINCIPAL = "auto-apply";
 
@@ -106,9 +106,7 @@ export const runAutoApplyPass = async (opts: {
 
   const idFilter = opts.candidateIds ? new Set(opts.candidateIds) : undefined;
   const pending = opts.outcomes.filter(
-    (o) =>
-      o.status === "shadow_only" &&
-      (!idFilter || idFilter.has(o.candidateId)),
+    (o) => o.status === "shadow_only" && (!idFilter || idFilter.has(o.candidateId)),
   );
 
   let applied = 0;

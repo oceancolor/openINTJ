@@ -21,10 +21,7 @@ export type CapabilityId =
   | "web_search"
   | "workspace_preview";
 
-export const CAPABILITY_HOST_MATRIX: Record<
-  CapabilityId,
-  Record<HostId, CapabilityStatus>
-> = {
+export const CAPABILITY_HOST_MATRIX: Record<CapabilityId, Record<HostId, CapabilityStatus>> = {
   office_tools: { cli: "available", server: "available", desktop: "available" },
   dev_tools: { cli: "available", server: "available", desktop: "available" },
   image_generation: { cli: "partial", server: "partial", desktop: "available" },

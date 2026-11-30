@@ -138,10 +138,7 @@ describe("createWorkspaceTools - fs", () => {
   it("P1-1: contentBase64 写 .docx 不降级且保留魔数", async () => {
     const root = makeRoot();
     const tools = createWorkspaceTools({ root });
-    const ooxml = Buffer.concat([
-      Buffer.from([0x50, 0x4b, 0x03, 0x04]),
-      Buffer.from("ooxml"),
-    ]);
+    const ooxml = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from("ooxml")]);
     const w = (await tools.writeFile({
       path: "report.docx",
       contentBase64: ooxml.toString("base64"),

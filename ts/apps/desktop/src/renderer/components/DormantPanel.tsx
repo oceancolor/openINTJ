@@ -169,13 +169,9 @@ export const DormantPanel: React.FC<DormantPanelProps> = ({ enabled }) => {
           <div className="text-base text-muted">Dormant 子系统未启用</div>
           <div>
             启动桌面端时设置环境变量
-            <code className="mx-1 px-1.5 py-0.5 bg-inset rounded text-xs">
-              OPENINTJ_DORMANT=1
-            </code>
+            <code className="mx-1 px-1.5 py-0.5 bg-inset rounded text-xs">OPENINTJ_DORMANT=1</code>
             或在装配时传入
-            <code className="mx-1 px-1.5 py-0.5 bg-inset rounded text-xs">
-              enableDormant: true
-            </code>
+            <code className="mx-1 px-1.5 py-0.5 bg-inset rounded text-xs">enableDormant: true</code>
             。
           </div>
           <div className="text-xs text-muted">详见 RFC-003 方向 3 / Phase 3.4 文档。</div>
@@ -233,10 +229,7 @@ export const DormantPanel: React.FC<DormantPanelProps> = ({ enabled }) => {
           </div>
         ) : (
           proposals.map((p) => (
-            <div
-              key={p.proposalId}
-              className="border border-line rounded p-2 space-y-1 bg-white"
-            >
+            <div key={p.proposalId} className="border border-line rounded p-2 space-y-1 bg-white">
               <div className="flex items-center gap-2">
                 <span
                   className={`px-1.5 py-0.5 rounded text-[10px] uppercase ${STATUS_BADGE[p.status]}`}
@@ -284,9 +277,7 @@ export const DormantPanel: React.FC<DormantPanelProps> = ({ enabled }) => {
                     撤销
                   </button>
                   {p.decidedAt ? (
-                    <span className="text-muted text-[10px]">
-                      应用于 {formatTime(p.decidedAt)}
-                    </span>
+                    <span className="text-muted text-[10px]">应用于 {formatTime(p.decidedAt)}</span>
                   ) : null}
                 </div>
               ) : p.decidedAt ? (

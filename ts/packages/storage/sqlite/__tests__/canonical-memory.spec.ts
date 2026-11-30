@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   CanonicalCandidateConflictError,
+  type CanonicalMemoryRecordRow,
   CanonicalMutationConflictError,
   SqliteCanonicalMemoryStore,
-  type CanonicalMemoryRecordRow,
 } from "../src/index.js";
 
 const makeRepo = async (): Promise<SqliteCanonicalMemoryStore> => {
@@ -35,13 +35,28 @@ const record = (id: string, content: string): CanonicalMemoryRecordRow => ({
 describe("SqliteCanonicalMemoryStore", () => {
   it("mutation 幂等/CAS/冲突（T12 的 SQLite 侧）", async () => {
     const repo = await makeRepo();
-    const r1 = await repo.applyMutation({ writeKey: "w1", inputHash: "h1", kind: "upsert", record: record("a", "v1") });
-    const r2 = await repo.applyMutation({ writeKey: "w1", inputHash: "h1", kind: "upsert", record: record("a", "v1") });
+    const r1 = await repo.applyMutation({
+      writeKey: "w1",
+      inputHash: "h1",
+      kind: "upsert",
+      record: record("a", "v1"),
+    });
+    const r2 = await repo.applyMutation({
+      writeKey: "w1",
+      inputHash: "h1",
+      kind: "upsert",
+      record: record("a", "v1"),
+    });
     expect(r1.outcome).toBe("applied");
     expect(r2.outcome).toBe("replayed");
-    expect((await repo.listRecords())).toHaveLength(1);
+    expect(await repo.listRecords()).toHaveLength(1);
     await expect(
-      repo.applyMutation({ writeKey: "w1", inputHash: "hx", kind: "upsert", record: record("a", "v1") }),
+      repo.applyMutation({
+        writeKey: "w1",
+        inputHash: "hx",
+        kind: "upsert",
+        record: record("a", "v1"),
+      }),
     ).rejects.toBeInstanceOf(CanonicalMutationConflictError);
     await expect(
       repo.applyMutation({
@@ -58,11 +73,16 @@ describe("SqliteCanonicalMemoryStore", () => {
 
   it("outbox 与 mutation 同事务：每次变更都有待投影 job", async () => {
     const repo = await makeRepo();
-    await repo.applyMutation({ writeKey: "w1", inputHash: "h1", kind: "upsert", record: record("a", "x") });
+    await repo.applyMutation({
+      writeKey: "w1",
+      inputHash: "h1",
+      kind: "upsert",
+      record: record("a", "x"),
+    });
     await repo.applyMutation({ writeKey: "w2", inputHash: "h2", kind: "delete", fragmentId: "a" });
     const jobs = await repo.pendingIndexJobs();
     expect(jobs.map((j) => j.kind)).toEqual(["upsert", "delete"]);
-    expect((await repo.listRecords())).toHaveLength(0);
+    expect(await repo.listRecords()).toHaveLength(0);
     expect(await repo.listRecords({ includeInactive: true })).toHaveLength(1);
     await repo.close();
   });
@@ -80,9 +100,9 @@ describe("SqliteCanonicalMemoryStore", () => {
     const b = await repo.receiveCandidates({ key, inputHash: "h", candidates: [{ content: "x" }] });
     expect(a.outcome).toBe("applied");
     expect(b.outcome).toBe("replayed");
-    await expect(repo.receiveCandidates({ key, inputHash: "h2", candidates: [] })).rejects.toBeInstanceOf(
-      CanonicalCandidateConflictError,
-    );
+    await expect(
+      repo.receiveCandidates({ key, inputHash: "h2", candidates: [] }),
+    ).rejects.toBeInstanceOf(CanonicalCandidateConflictError);
     expect((await repo.candidateBatchStatus(key))?.status).toBe("received");
     await repo.close();
   });

@@ -18,13 +18,16 @@ export const createTencentDocsConnector = (opts: TencentDocsConnectorOpts = {}):
   const displayName = "Tencent Docs";
   const baseUrl = (opts.baseUrl ?? "https://docs.qq.com/openapi/v1").replace(/\/$/, "");
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
-  let failure: string | undefined =
+  const failure: string | undefined =
     opts.accessToken && opts.accessToken.trim().length > 0
       ? undefined
       : "missing OPENINTJ_TENCENT_DOCS_TOKEN (fail-closed)";
 
   const evidence = (payload: Record<string, unknown>) => {
-    const contentHash = createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 16);
+    const contentHash = createHash("sha256")
+      .update(JSON.stringify(payload))
+      .digest("hex")
+      .slice(0, 16);
     return { ...payload, contentHash, ok: true };
   };
 

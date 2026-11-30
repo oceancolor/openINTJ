@@ -12,11 +12,7 @@ export const synthesizeTaskPoolAnswer = (
   const combined = ordered.map((r, i) => `### 步骤 ${i + 1}\n${r.finalAnswer}`).join("\n\n");
   const firstError = [...poolResult.errors.values()][0];
   const firstErrorText =
-    firstError instanceof Error
-      ? firstError.message
-      : firstError
-        ? String(firstError)
-        : undefined;
+    firstError instanceof Error ? firstError.message : firstError ? String(firstError) : undefined;
   const trajectory = ordered.flatMap((r) => r.trajectory);
   const status =
     poolResult.status === "completed"

@@ -281,9 +281,7 @@ export const SkillPanel: React.FC<SkillPanelProps> = ({ skillsEnabled, learningE
             }
           >
             目录
-            {catalog.length > 0 ? (
-              <span className="ml-1 text-muted">{catalog.length}</span>
-            ) : null}
+            {catalog.length > 0 ? <span className="ml-1 text-muted">{catalog.length}</span> : null}
           </button>
           <button
             type="button"
@@ -461,9 +459,7 @@ export const SkillPanel: React.FC<SkillPanelProps> = ({ skillsEnabled, learningE
                       ) : null}
                     </div>
                   ) : p.decidedAt ? (
-                    <div className="text-muted text-[10px]">
-                      决策于 {formatTime(p.decidedAt)}
-                    </div>
+                    <div className="text-muted text-[10px]">决策于 {formatTime(p.decidedAt)}</div>
                   ) : null}
                 </div>
               ))

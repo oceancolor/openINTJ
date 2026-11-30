@@ -167,9 +167,7 @@ export const SystemPanel: React.FC = () => {
                   />
                   <span className="text-muted">{c.toolCount} 个工具</span>
                 </div>
-                {c.detail ? (
-                  <div className="text-muted mt-0.5 break-words">{c.detail}</div>
-                ) : null}
+                {c.detail ? <div className="text-muted mt-0.5 break-words">{c.detail}</div> : null}
               </div>
             ))
           )}
@@ -267,9 +265,7 @@ export const SystemPanel: React.FC = () => {
                 </div>
                 <div className="text-muted break-words mt-0.5">{s.task}</div>
                 {s.finalAnswer ? (
-                  <div className="text-muted break-words mt-0.5 line-clamp-3">
-                    {s.finalAnswer}
-                  </div>
+                  <div className="text-muted break-words mt-0.5 line-clamp-3">{s.finalAnswer}</div>
                 ) : null}
                 {s.error ? <div className="text-signal break-words mt-0.5">{s.error}</div> : null}
               </div>

@@ -1,18 +1,18 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { InMemoryVectorStore } from "@openintj/storage-lance";
+import { InMemoryMetadataStore, SqliteCanonicalMemoryStore } from "@openintj/storage-sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type CanonicalMemoryRepository,
   FIELD_REVIEW_THRESHOLD,
   PersistentMemoryStore,
   ShadowWriterPipeline,
+  type WriterInput,
   buildCanonicalValidationContext,
   createFixtureWriter,
   hashEvidenceText,
-  type WriterInput,
 } from "../src/index.js";
 
 const dirs: string[] = [];
