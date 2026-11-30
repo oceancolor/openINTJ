@@ -13,7 +13,9 @@
 - **P3-7 ✅**（§12.22）：RFC-026；`OPENINTJ_DYNAMIC_PLAN=1` 有界 LLM DAG → TaskPool。
 - **P3-8 ⏸**（§12.23）：新 profile（含 `--real`）；仅合成 N=100k 越界 → **不做 Rust**；报告见 `p3-8-hybrid-profile-2026-11-30.json`。
 - **复盘（2026-11-30）**：工程 P0–P3 已收口；距完整发布差 **CI 绿 + 黄金路径联调 + 产品切口锁定**。建议档位 **Alpha 个人桌面**。联调剧本 I1–I8 见 canvas `ship-readiness-retro`。
-- **下一优先**：修 main Biome CI → 产品联调 I1–I6。
+- **I1 Desktop（2026-11-30）**：`pnpm --filter @openintj/desktop dev` ✅；hy4 live ✅；对话写 `E:\forINTJwork\i1-smoke.md`（内容 `I1 desktop smoke ok`）✅；工作区树出现该文件 ✅。Electron `WDA_EXCLUDEFROMCAPTURE` 导致截图像素点选不稳（预览点选半自动）。
+- **CI 续修（未提交）**：`plane-control` parity fixture 对齐 P1-4 query=`search`+`read_file`；Desktop E2E job 改为 `turbo run build --filter=@openintj/desktop...`（修 `model-runtime` packageEntryFailure）。Biome lint/typecheck 已绿；上一轮红因 parity + desktop build 顺序。
+- **下一优先**：提交 CI 续修 → 通跑 I2（办公产物）。
 - **P2 最小收口已完成**（§12.15–12.16）。权威排期仍以 §9.6 为准。
 
 ---

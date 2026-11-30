@@ -165,8 +165,10 @@ jobs:
             libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 \
             libcairo2 libasound2t64 libgtk-3-0 xvfb
 
-      - name: Build desktop bundle (main + preload + renderer)
-        run: pnpm --filter @openintj/desktop run build
+      - name: Build desktop bundle (deps + main + preload + renderer)
+        # electron-vite resolves workspace package entry points; packages must be
+        # built first or @openintj/model-runtime (etc.) fail packageEntryFailure.
+        run: pnpm exec turbo run build --filter=@openintj/desktop...
 
       - name: Run Playwright (xvfb)
         # Single worker, real BrowserWindow under Xvfb.

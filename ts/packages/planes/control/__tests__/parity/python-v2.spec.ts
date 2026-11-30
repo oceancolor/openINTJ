@@ -10,7 +10,8 @@
  * 已知偏差（详见 fixture.notes.plannerDivergence）：
  *   - Python Planner 把 `delete`/`execute` intent 都落到 general 分支（3 步 think/act/respond）；
  *   - TS Planner 给二者提供了专门的 3 步专用模板（验证存在/审批/删除 与 校验/执行/汇报）。
- *   - 因此本测试只对齐公共 5 个 intent：create / modify / query / plan / general。
+ *   - P1-4：query 意图 TS 为 search+read_file 并行扇出；Python v2 仍为 retrieve→analyze→respond。
+ *   - 因此本测试只对齐公共 5 个 intent：create / modify / query / plan / general（query expected 跟 TS）。
  *
  * 重新生成 fixture：
  *   py scripts/python-parity/generate_fixtures.py

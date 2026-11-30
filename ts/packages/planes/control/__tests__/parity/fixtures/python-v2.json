@@ -12,7 +12,9 @@
     "plannerDivergence": [
       "Python Planner 把 delete/execute 都落回 general 分支；",
       "TS Planner 给 delete/execute 提供了专门的 3-step 模板，",
-      "因此 parity 测试只对齐公共 intent；TS 扩展行为在自家单测里验证。"
+      "因此 parity 测试只对齐公共 intent；TS 扩展行为在自家单测里验证。",
+      "P1-4：query 意图 TS 改为 search+read_file 并行扇出再 respond；",
+      "Python v2 仍为 retrieve→analyze→respond。本 fixture 的 query expected 跟 TS。"
     ]
   },
   "parsedGoals": [
@@ -250,25 +252,24 @@
       "expected": [
         {
           "stepId": "s1",
-          "action": "retrieve",
-          "description": "检索信息",
+          "action": "search",
+          "description": "检索外部信息",
           "dependencies": [],
           "status": "pending"
         },
         {
           "stepId": "s2",
-          "action": "analyze",
-          "description": "分析结果",
-          "dependencies": [
-            "s1"
-          ],
+          "action": "read_file",
+          "description": "读取本地 README 作上下文",
+          "dependencies": [],
           "status": "pending"
         },
         {
           "stepId": "s3",
           "action": "respond",
-          "description": "生成响应",
+          "description": "综合检索与本地上下文生成响应",
           "dependencies": [
+            "s1",
             "s2"
           ],
           "status": "pending"
