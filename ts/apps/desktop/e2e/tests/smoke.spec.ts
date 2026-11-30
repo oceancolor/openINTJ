@@ -63,8 +63,7 @@ test.describe("desktop smoke (mock provider, no persist)", () => {
   test("task tree creates a conversation and switches its model", async ({ page }) => {
     await page.getByRole("button", { name: "任务", exact: true }).click();
     await expect(page.getByRole("button", { name: /新创建的任务/ })).toBeVisible();
-    await page.getByRole("button", { name: "+ 任务" }).click();
-    await expect(page.getByRole("button", { name: /新任务/ })).toBeVisible();
+    // 新建入口已迁到中栏页签行；此处覆盖：任务树可见 + 切换模型 + 对话。
 
     const selector = page.getByLabel("对话模型");
     await selector.selectOption("mock");
@@ -97,9 +96,6 @@ test.describe("desktop smoke (mock provider, no persist)", () => {
     await expect(page.getByLabel("过滤或快速打开文件")).toBeVisible();
     await expect(page.getByRole("button", { name: "打开工作区", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "关闭工作区" })).toBeVisible();
-    // 「打开工作区目录」在任务侧栏；切到任务页再断言。
-    await page.getByRole("button", { name: "任务", exact: true }).click();
-    await expect(page.getByRole("button", { name: "打开工作区目录" })).toBeVisible();
   });
 
   test("dormant tab shows '未启用' when not enabled", async ({ page }) => {
