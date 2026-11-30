@@ -170,6 +170,11 @@ jobs:
         # built first or @openintj/model-runtime (etc.) fail packageEntryFailure.
         run: pnpm exec turbo run build --filter=@openintj/desktop...
 
+      - name: Rebuild better-sqlite3 for Electron ABI
+        # turbo/Node install leaves Node ABI bindings; workbench.sqlite (:memory: included)
+        # still dlopens better-sqlite3 inside Electron → ERR_DLOPEN_FAILED without this.
+        run: pnpm --filter @openintj/desktop exec node scripts/ensure-electron-abi.cjs
+
       - name: Run Playwright (xvfb)
         # Single worker, real BrowserWindow under Xvfb.
         # xvfb-run starts a clean shell that drops PNPM_HOME from PATH.
