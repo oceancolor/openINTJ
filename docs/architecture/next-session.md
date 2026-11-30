@@ -9,7 +9,7 @@
 - **Wave 1 已开工**（§12.18）：P3-1 ✅；P3-2 ✅；P3-3 ✅。
 - **P3-4 ✅**（§12.19）：G-field 双门 + `maybeAutoApplyCandidates`；默认仍 shadow。
 - **P3-5 ✅**（§12.20）：RFC-024；腾讯文档 OAuth 授权码 + 凭据环 + live list/get。
-- **P3-6 ✅**（§12.21）：RFC-025；生3D 真网 ✅；生视频需控制台单独开通 `hy-video-v1.5` 后付费。
+- **P3-6 ✅**（§12.21）：RFC-025；`hy-video-v1.5` + `hy-3d-3.1` 真网均 ✅（控制台后付费已开）。
 - **P3-7 ✅**（§12.22）：RFC-026；`OPENINTJ_DYNAMIC_PLAN=1` 有界 LLM DAG → TaskPool。
 - **下一优先**：P3-8（Rust hybrid，仅新证据）或整体复盘。
 - **P2 最小收口已完成**（§12.15–12.16）。权威排期仍以 §9.6 为准。

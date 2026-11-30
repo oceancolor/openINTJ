@@ -902,10 +902,10 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 
 | 能力 | 结果 | 备注 |
 |---|---|---|
-| hy-3d-3.1 | ✅ | live submit/query；下载 glb ≈20MB；`jobId=1518849606271516672` |
-| hy-video-v1.5 | ❌ 402 | API：未开通该服务后付费/无免费额度（模型 ID 正确；`hy-video-1.5` 已不存在） |
+| hy-3d-3.1 | ✅ | 两轮均通；第二轮 glb ≈21MB；`jobId=1518854973705715712` |
+| hy-video-v1.5 | ✅ | 控制台开通后付费后复测通过；mp4 ≈863KB；`jobId=1251403382-hy_video_v1_5-…` |
 
-请在 TokenHub 控制台 **在线推理** 对 **HY-Video-1.5 / `hy-video-v1.5`** 单独启用后付费后再测视频。脚本：`ts/packages/llm/hunyuan/scripts/live-media-smoke.mjs`。
+脚本：`ts/packages/llm/hunyuan/scripts/live-media-smoke.mjs`（约 3.5min）。控制台视觉模型侧 hy-video / hy-3d* 后付费已开。
 
 ### 12.22 P3-7 LLM 动态拆图（2026-11-30）
 
