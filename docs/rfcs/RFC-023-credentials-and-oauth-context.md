@@ -28,7 +28,7 @@ P2-2 only gates `/api/*` with a shared secret. Enterprise connectors (Tencent Do
 - `AuthContext` types + `resolveAuthContextFromBearer`
 - Server `apiAuthMiddleware` attaches context when token present
 - Unit tests for principal mapping
-- Live OAuth provider = P3-5 follow-through
+- Live OAuth provider = P3-5 / RFC-024（腾讯文档授权码 + 凭据环）✅
 
 ## Open write trigger
 

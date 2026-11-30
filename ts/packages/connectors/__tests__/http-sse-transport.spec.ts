@@ -73,15 +73,22 @@ describe("P2-5 HTTP/SSE MCP transport", () => {
   });
 });
 
-describe("P2-7 tencent docs connector", () => {
-  it("fail-closed without token", () => {
+describe("P2-7 / P3-5 tencent docs connector", () => {
+  it("fail-closed without session", () => {
     const c = createTencentDocsConnector({});
     expect(c.status().ok).toBe(false);
     expect(c.tools()).toHaveLength(0);
   });
 
-  it("exposes tools with token and returns evidence-shaped get", async () => {
-    const c = createTencentDocsConnector({ accessToken: "tok" });
+  it("exposes tools with session; get is live (mock)", async () => {
+    const fetchImpl = (async () => ({
+      ok: true,
+      json: async () => ({ ret: 0, data: { ID: "abc", title: "t" } }),
+    })) as unknown as typeof fetch;
+    const c = createTencentDocsConnector({
+      session: { accessToken: "tok", clientId: "cid", openId: "oid" },
+      fetchImpl,
+    });
     expect(c.status().ok).toBe(true);
     const get = c.tools().find((t) => t.descriptor.name === "tencent_docs_get");
     expect(get).toBeDefined();
@@ -89,9 +96,11 @@ describe("P2-7 tencent docs connector", () => {
       contentHash?: string;
       docUrl?: string;
       ok?: boolean;
+      source?: string;
     };
     expect(out.contentHash).toBeTruthy();
     expect(out.docUrl).toContain("abc");
     expect(out.ok).toBe(true);
+    expect(out.source).toBe("live");
   });
 });

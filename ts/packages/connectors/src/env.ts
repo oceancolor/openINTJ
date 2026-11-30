@@ -1,9 +1,10 @@
+import { TENCENT_DOCS_RING_KEY, openCredentialRingFromEnv } from "@openintj/shared";
 import { createCalendarConnector } from "./calendar.js";
 import { createMailConnector } from "./mail.js";
 import { createMcpConnector } from "./mcp/connector.js";
 import { resolveBearerFromEnv } from "./mcp/http-sse-transport.js";
 import { createNotesConnector } from "./notes.js";
-import { createTencentDocsConnector } from "./tencent-docs.js";
+import { createTencentDocsConnector, resolveTencentDocsSession } from "./tencent-docs.js";
 import type { Connector } from "./types.js";
 
 interface McpServerConfig {
@@ -27,7 +28,8 @@ interface McpServerConfig {
  * - OPENINTJ_CALENDAR_ICS → calendar connector (.ics path)
  * - OPENINTJ_MAIL_MBOX    → mail connector (mbox path)
  * - OPENINTJ_MCP_SERVERS  → JSON [{id, command|url, args?, env?, cwd?, tokenEnv?, headers?}]
- * - OPENINTJ_TENCENT_DOCS_TOKEN → P2-7 腾讯文档（缺省则跳过注册）
+ * - OPENINTJ_TENCENT_DOCS_TOKEN + CLIENT_ID + OPEN_ID → P3-5 腾讯文档 live（缺任一项则跳过）
+ * - OPENINTJ_CREDENTIAL_RING_PATH → OAuth refresh/access（不写进 MCP JSON）
  * - OPENINTJ_CONNECTORS_WRITE=1 → writable notes/calendar (+ mail drafts)
  * - OPENINTJ_MAIL_DRAFT_MBOX  → drafts mbox path (requires the write flag)
  */
@@ -84,13 +86,26 @@ export const connectorsFromEnv = (env: NodeJS.ProcessEnv = process.env): Connect
       // Malformed MCP config must never block agent startup; skip it.
     }
   }
-  const docsToken = env["OPENINTJ_TENCENT_DOCS_TOKEN"]?.trim();
-  if (docsToken) {
+  const ringTokens = openCredentialRingFromEnv(env)?.get(TENCENT_DOCS_RING_KEY);
+  const docsSession = resolveTencentDocsSession(env, ringTokens);
+  if (docsSession) {
     connectors.push(
       createTencentDocsConnector({
-        accessToken: docsToken,
+        session: docsSession,
         ...(env["OPENINTJ_TENCENT_DOCS_BASE_URL"]
           ? { baseUrl: env["OPENINTJ_TENCENT_DOCS_BASE_URL"] }
+          : {}),
+        ...(ringTokens?.openId
+          ? {
+              auth: {
+                principalId: ringTokens.openId,
+                source: "oauth",
+                ...(ringTokens.scopes ? { scopes: ringTokens.scopes } : {}),
+                ...(typeof ringTokens.expiresAt === "number"
+                  ? { expiresAt: ringTokens.expiresAt }
+                  : {}),
+              },
+            }
           : {}),
       }),
     );

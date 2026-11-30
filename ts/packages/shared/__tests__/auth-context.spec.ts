@@ -3,6 +3,7 @@ import {
   API_PRINCIPAL_ENV,
   API_TOKEN_ENV,
   INBOUND_TOKEN_ENV,
+  authContextFromOAuth,
   localAuthContext,
   resolveAuthContextFromBearer,
   resolveCredential,
@@ -36,5 +37,13 @@ describe("P3-3 AuthContext / credential ring", () => {
 
   it("localAuthContext for CLI", () => {
     expect(localAuthContext("cli-user").source).toBe("local");
+  });
+
+  it("authContextFromOAuth uses openId as principal", () => {
+    expect(authContextFromOAuth({ openId: "u1", scopes: ["a"] })).toEqual({
+      principalId: "u1",
+      source: "oauth",
+      scopes: ["a"],
+    });
   });
 });

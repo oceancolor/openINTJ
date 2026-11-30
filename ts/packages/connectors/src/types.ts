@@ -11,6 +11,9 @@ export interface ConnectorStatus {
   ok: boolean;
   detail?: string;
   toolCount: number;
+  /** P3-5: OAuth / AuthContext principal when available. */
+  principalId?: string;
+  authSource?: string;
 }
 
 /**

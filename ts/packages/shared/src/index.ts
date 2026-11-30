@@ -13,6 +13,7 @@
 
 export * from "./env.js";
 export * from "./auth-context.js";
+export * from "./credential-ring.js";
 export * from "./agent-prompt.js";
 export * from "./workspace-config.js";
 export * from "./self-consistency.js";

@@ -431,6 +431,9 @@ importers:
       '@openintj/core':
         specifier: workspace:*
         version: link:../core
+      '@openintj/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       rimraf:
         specifier: ^6.0.1

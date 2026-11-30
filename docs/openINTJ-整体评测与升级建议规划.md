@@ -514,7 +514,7 @@ Wave3:  P3-3 ──> P3-6
 | RFC | 触发门槛 |
 |---|---|
 | RFC-023 | Wave 1 开工即起草（P3-3） |
-| RFC-024 | P3-3 有可演示的 OAuth/`AuthContext` 后 |
+| RFC-024 | ✅ P3-5（门槛已满足；正文见 `docs/rfcs/RFC-024-tencent-docs-live.md`） |
 | RFC-025 | TokenHub 控制台已开通对应视频/3D 模型 |
 | RFC-026 | Wave 3 开工前；须显式反向 RFC-007 动态拆图非目标 |
 
@@ -838,10 +838,10 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 |---|---|
 | 排期 | ✅ 写入 §9.6（P3-1…P3-8）+ §9.4 依赖扩展 |
 | 策略 | 混合轨：Wave1 还债∥OAuth；Wave2 激活/文档；Wave3 媒体/拆图 |
-| RFC 正文 | RFC-023 已起草（见 §12.18）；024–026 仍按门槛开写 |
+| RFC 正文 | RFC-023 ✅；RFC-024 ✅（§12.20）；025–026 仍按门槛开写 |
 | 开工 | → 见 **§12.18** |
 
-下一迭代（Wave 1 后）：**P3-4（数据门）或 P3-5（OAuth provider）**。
+下一迭代：~~P3-4 / P3-5~~ → **P3-6**（TokenHub 视频/3D，额度门）或 **P3-7** 准备。
 
 ### 12.18 P3 Wave 1 开工（2026-11-30）
 
@@ -850,9 +850,9 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | P3-1 | ✅ 最小回流 | `audit-p0-*.spec.ts`（执行闸门 / outcomeSignal / sk- 脱敏）；可 `grep FINDING` |
 | P3-2 | ✅ fixture 臂 | `audit-classifier-ab-200.spec.ts`：200 样例；external 臂错判率 ≤0.1；self 臂禁止错误全 confidence=1；live 另门 `OPENINTJ_CLASSIFIER_AB_LIVE` |
 | P3-3 | ✅ 起草+起步 | RFC-023；`AuthContext` + `resolveCredential`；`/api/status` 带回 `auth.principalId` |
-| OAuth live provider | ⏸ | 留给 P3-5 / RFC-023 续写 |
+| OAuth live provider | ✅ | 见 **§12.20**（腾讯文档授权码 + 凭据环） |
 
-**Wave 1 代码入口已开。** 下一优先：P3-4（G-field 数据）或 P3-5（依赖 OAuth provider 落地）。
+**Wave 1 代码入口已开；OAuth provider 随 P3-5 关闭。**
 
 ### 12.19 P3-4 真 auto-apply 接线（2026-11-30）
 
@@ -865,7 +865,22 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | 三端接线 | ✅ | CLI/server/desktop 影子 `enqueue` 后调用 |
 | 默认行为 | ✅ | env 未设 → 仍 shadow_only |
 
-**P3-4 关闭（fail-closed）。** 下一优先：P3-5 腾讯文档 live / OAuth。
+**P3-4 关闭（fail-closed）。**
+
+### 12.20 P3-5 腾讯文档 live / OAuth（2026-11-30）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| RFC-024 | ✅ | `docs/rfcs/RFC-024-tencent-docs-live.md` |
+| OAuth 授权码 | ✅ | `createTencentDocsOAuthProvider`（authorize / code→token / refresh） |
+| 凭据环 | ✅ | `FileCredentialRing` + `OPENINTJ_CREDENTIAL_RING_PATH`；不写 MCP JSON |
+| Live list/get | ✅ | drive/v2 folders + files/metadata；三元组 Header |
+| Fail-closed | ✅ | 缺 session / HTTP / `ret!=0` 抛错；无凭据不注册 |
+| Evidence | ✅ | `contentHash` + `source: "live"` + `docUrl` |
+| AuthContext | ✅ | `authContextFromOAuth`；connector status 带 `principalId` |
+| 单测 | ✅ | `tencent-docs-live.spec.ts`（mock OpenAPI/OAuth） |
+
+**P3-5 最小关闭。** 真网联调需开放平台 client + 用户授权；CI 仅 mock。下一优先：**P3-6** 或 Wave 3 准备。
 
 ---
 

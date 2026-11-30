@@ -5,6 +5,7 @@ export * from "./calendar.js";
 export * from "./mail.js";
 export * from "./env.js";
 export * from "./tencent-docs.js";
+export * from "./oauth/tencent-docs-oauth.js";
 export * from "./mcp/transport.js";
 export * from "./mcp/http-sse-transport.js";
 export * from "./mcp/client.js";

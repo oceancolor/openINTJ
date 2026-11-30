@@ -65,3 +65,16 @@ export const localAuthContext = (principalId = "local-user"): AuthContext => ({
   principalId,
   source: "local",
 });
+
+/** Map an OAuth token set (e.g. Tencent Docs) to AuthContext. */
+export const authContextFromOAuth = (opts: {
+  openId?: string;
+  scopes?: readonly string[];
+  expiresAt?: number;
+  principalId?: string;
+}): AuthContext => ({
+  principalId: opts.principalId?.trim() || opts.openId?.trim() || "oauth-user",
+  source: "oauth",
+  ...(opts.scopes ? { scopes: opts.scopes } : {}),
+  ...(typeof opts.expiresAt === "number" ? { expiresAt: opts.expiresAt } : {}),
+});
