@@ -6,7 +6,7 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { ServerAgent } from "./agent.js";
 import { retrieveHybrid } from "./hybrid-retrieve.js";
-import { inboundAuthMiddleware } from "./inbound.js";
+import { apiAuthMiddleware, inboundAuthMiddleware } from "./inbound.js";
 
 const ChatBodySchema = z.object({
   query: z.string().min(1),
@@ -101,6 +101,9 @@ export const buildApp = (agent: ServerAgent): Hono => {
   const app = new Hono();
 
   app.get("/healthz", (c) => c.json({ ok: true }));
+
+  // P2-2: protect the command plane when OPENINTJ_API_TOKEN / inbound token is set.
+  app.use("/api/*", apiAuthMiddleware);
 
   app.get("/api/status", async (c) => {
     const s = await agent.status();

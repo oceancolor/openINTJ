@@ -7,4 +7,5 @@ export * from "./workspace-tools.js";
 export * from "./office-tools.js";
 export * from "./dev-tools.js";
 export * from "./image-generation.js";
+export * from "./video-generation.js";
 export * from "./web-search-tool.js";

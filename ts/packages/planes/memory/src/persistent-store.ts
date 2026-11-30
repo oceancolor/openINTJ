@@ -706,8 +706,16 @@ export class PersistentMemoryStore extends MemoryStore {
     index: Awaited<ReturnType<PersistentMemoryStore["indexStatus"]>>;
     /** 影子 writer 分母计数（按 policyVersion；无 canonical 时为空）。 */
     writerStats: WriterPipelineStats[];
+    /** P2-4 G-field：人审结局 tally（无 canonical 时全 0）。 */
+    review: {
+      shadowOnly: number;
+      applied: number;
+      dismissed: number;
+      reviewed: number;
+    };
   }> {
     const index = await this.indexStatus();
+    const emptyReview = { shadowOnly: 0, applied: 0, dismissed: 0, reviewed: 0 };
     if (!this.canonical) {
       return {
         canonicalEnabled: false,
@@ -719,10 +727,15 @@ export class PersistentMemoryStore extends MemoryStore {
         memoryEpoch: 0,
         index,
         writerStats: [],
+        review: emptyReview,
       };
     }
     const all = await this.canonical.listRecords({ includeInactive: true });
     const suppressions = await this.canonical.listSuppressions();
+    const outcomes = await this.canonical.listCandidateOutcomes();
+    const shadowOnly = outcomes.filter((o) => o.status === "shadow_only").length;
+    const applied = outcomes.filter((o) => o.status === "applied").length;
+    const dismissed = outcomes.filter((o) => o.status === "dismissed").length;
     return {
       canonicalEnabled: true,
       activeCount: all.filter((r) => r.state === "active").length,
@@ -733,6 +746,12 @@ export class PersistentMemoryStore extends MemoryStore {
       memoryEpoch: await this.canonical.memoryEpoch(),
       index,
       writerStats: await this.canonical.listWriterPipelineStats(),
+      review: {
+        shadowOnly,
+        applied,
+        dismissed,
+        reviewed: applied + dismissed,
+      },
     };
   }
 

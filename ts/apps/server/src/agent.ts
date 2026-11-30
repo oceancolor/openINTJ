@@ -124,6 +124,8 @@ import {
   createPromptSectionRegistry,
   createSubagentSpawner,
   prepareRunPrelude,
+  resolveSubagentLimits,
+  resolveSubagentsEnabled,
   runCompactCommand,
 } from "@openintj/runtime";
 import {
@@ -334,7 +336,7 @@ export interface ServerAgentOpts {
   enableCompaction?: boolean;
   /** RFC-012：压缩参数（压力阈值 tokens / 保留最近轮数）。 */
   compaction?: { pressureTokens?: number; keepRecentTurns?: number };
-  /** RFC-012 §3：进程内 Subagent（delegate_task 工具）。默认关；env OPENINTJ_SUBAGENTS=1。 */
+  /** RFC-012 §3 / P2-3：进程内 Subagent（delegate_task）。默认开；OPENINTJ_SUBAGENTS=0 关闭。 */
   enableSubagents?: boolean;
   /** RFC-012 §3：子会话工具风险上限（默认 read；env OPENINTJ_SUBAGENT_MAX_RISK 可调）。 */
   subagentMaxRisk?: ToolRisk;
@@ -1520,7 +1522,11 @@ export const assembleServerAgent = async (opts: ServerAgentOpts = {}): Promise<S
     (TOOL_RISK_ORDER.includes(process.env["OPENINTJ_SUBAGENT_MAX_RISK"] as ToolRisk)
       ? (process.env["OPENINTJ_SUBAGENT_MAX_RISK"] as ToolRisk)
       : "read");
+  const subagentLimits = resolveSubagentLimits();
   const subagents = createSubagentSpawner({
+    maxConcurrent: subagentLimits.maxConcurrent,
+    maxDepth: subagentLimits.maxDepth,
+    timeoutMs: subagentLimits.timeoutMs,
     tools: () =>
       toolHub
         .list()
@@ -1558,7 +1564,8 @@ export const assembleServerAgent = async (opts: ServerAgentOpts = {}): Promise<S
     },
   });
   agent.subagents = subagents;
-  if (opts.enableSubagents ?? process.env["OPENINTJ_SUBAGENTS"] === "1") {
+  // P2-3: default on; OPENINTJ_SUBAGENTS=0 to disable.
+  if (resolveSubagentsEnabled(opts.enableSubagents)) {
     const delegate = createDelegateTool(subagents);
     toolHub.register(delegate.descriptor, delegate.handler);
   }

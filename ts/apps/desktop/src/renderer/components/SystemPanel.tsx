@@ -256,7 +256,7 @@ export const SystemPanel: React.FC = () => {
 
         <Section title="子智能体">
           {subagents.length === 0 ? (
-            <Empty text="暂无子智能体记录（启用 OPENINTJ_SUBAGENTS 后，delegate_task 的运行会显示在这里）。" />
+            <Empty text="暂无子智能体记录（P2-3 默认启用；设 OPENINTJ_SUBAGENTS=0 可关闭。delegate_task 运行会显示在这里）。" />
           ) : (
             subagents.map((s) => (
               <div key={s.id} className="border-l border-linedark pl-2">

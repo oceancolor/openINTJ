@@ -161,6 +161,24 @@ export interface LlmStatus {
   visionSupported: boolean;
 }
 
+/** P2-6 long-running media generation result (b64 and/or URL). */
+export interface MediaGenerationResult {
+  mimeType: string;
+  bytes?: Uint8Array;
+  url?: string;
+  jobId?: string;
+}
+
+export interface MediaGenerationOptions {
+  signal?: AbortSignal;
+  /** Provider-specific size / duration hints. */
+  size?: string;
+  /** Poll interval for async jobs (ms). */
+  pollIntervalMs?: number;
+  /** Max wait for async jobs (ms). */
+  timeoutMs?: number;
+}
+
 export interface LlmClient {
   chat(messages: ChatMessage[], opts?: ChatOptions): Promise<string>;
   visionChat(
@@ -169,6 +187,21 @@ export interface LlmClient {
     opts?: ChatOptions,
   ): Promise<string>;
   getStatus(): LlmStatus;
+  /** Optional image generation — prefer this over duck-typing `.inner`. */
+  generateImage?(
+    prompt: string,
+    opts?: MediaGenerationOptions,
+  ): Promise<MediaGenerationResult>;
+  /** P2-6 optional video generation (explicit; no duck typing). */
+  generateVideo?(
+    prompt: string,
+    opts?: MediaGenerationOptions,
+  ): Promise<MediaGenerationResult>;
+  /** P2-6 optional 3D generation (explicit; no duck typing). */
+  generate3D?(
+    prompt: string,
+    opts?: MediaGenerationOptions,
+  ): Promise<MediaGenerationResult>;
 }
 
 export interface ChatOptions {

@@ -756,7 +756,21 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 
 **P2-1 关闭。** 全站 `/api/*` 鉴权仍属 **P2-2**（非本机时务必设令牌，且勿把命令面当公网产品面）。
 
-**仍开放（P2）**：P2-2 鉴权；P2-3 多 Agent 默认开；P2-4 G-field/G-activate；P2-5 HTTP MCP；P2-6/7；P2-8；200 轮 A/B；audit FINDING。
+### 12.16 P2-2～P2-8 最小收口（2026-11-30）
+
+| # | 结果 | 证据 / 边界 |
+|---|---|---|
+| P2-2 | ✅ 骨架 | `OPENINTJ_API_TOKEN`（可回落 inbound）保护 `/api/*`；非本机须令牌；OAuth/企业 IdP 仍属后续 RFC |
+| P2-3 | ✅ 默认开 | `OPENINTJ_SUBAGENTS` 默认开（`=0` 关）；`MAX_CONCURRENT` 默认 5；LLM 动态拆图仍独立 RFC |
+| P2-4 | ✅ 门控 | `memoryStatus.review` tally；`activation-gate` G-field≥50 + `OPENINTJ_MEMORY_AUTO_APPLY` fail-closed；**默认仍不自动晋升** |
+| P2-5 | ✅ 骨架 | RFC-022；`createHttpSseTransport`；`OPENINTJ_MCP_SERVERS` 支持 `url`+`tokenEnv` |
+| P2-6 | ✅ 契约 | `LlmClient.generateVideo?/generate3D?`；`MockLlmClient` + `video-generation` poll；真 TokenHub 视频/3D 待产品 API |
+| P2-7 | ✅ 骨架 | `createTencentDocsConnector` + env token；无凭据 fail-closed；输出带 `contentHash`/`docUrl` |
+| P2-8 | ⏸ 门控推迟 | `scripts/profile-hybrid-retriever.mjs`：N=20k avg≈9.5ms、`suggestRust=false`；无 CPU-bound 证据前 **不做 Rust** |
+
+**P2-2～P2-7 按最小标准关闭；P2-8 显式推迟。**
+
+**仍开放（非本批）**：OAuth 企业鉴权；LLM 动态拆图；G-field 运营数据达标后的真 auto-apply 接线；TokenHub 真视频/3D；腾讯文档 live OAuth；Rust napi；200 轮 A/B；audit FINDING。
 
 ---
 

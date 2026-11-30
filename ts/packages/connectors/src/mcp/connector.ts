@@ -1,13 +1,19 @@
 import type { Connector, ConnectorTool } from "../types.js";
 import { McpClient } from "./client.js";
+import {
+  type HttpSseTransportOpts,
+  createHttpSseTransport,
+} from "./http-sse-transport.js";
 import { type McpTransport, type StdioTransportOpts, createStdioTransport } from "./transport.js";
 
 export interface McpConnectorOpts {
   /** Server id; becomes the tool namespace `mcp_<id>_*`. */
   id: string;
   displayName?: string;
-  /** Stdio launch config. Exactly one of stdio / transport. */
+  /** Stdio launch config. Exactly one of stdio / http / transport. */
   stdio?: StdioTransportOpts;
+  /** P2-5 HTTP/SSE endpoint (credentials via headers only). */
+  http?: HttpSseTransportOpts;
   /** Pre-built transport (tests / embedded servers). */
   transport?: McpTransport;
   requestTimeoutMs?: number;
@@ -30,11 +36,13 @@ export const createMcpConnector = (opts: McpConnectorOpts): Connector => {
     if (client) return client;
     const transport =
       opts.transport ??
-      (opts.stdio
-        ? createStdioTransport(opts.stdio)
-        : (() => {
-            throw new Error("MCP connector requires stdio config or transport");
-          })());
+      (opts.http
+        ? createHttpSseTransport(opts.http)
+        : opts.stdio
+          ? createStdioTransport(opts.stdio)
+          : (() => {
+              throw new Error("MCP connector requires stdio, http, or transport");
+            })());
     client = new McpClient(
       transport,
       opts.requestTimeoutMs ? { requestTimeoutMs: opts.requestTimeoutMs } : {},

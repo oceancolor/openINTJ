@@ -21,7 +21,7 @@ describe("P2-1 inbound helpers", () => {
   it("assertInboundBindSafe refuses non-loopback without token", () => {
     const env = { ...process.env };
     delete env[INBOUND_TOKEN_ENV];
-    expect(assertInboundBindSafe("0.0.0.0", env)).toMatch(/OPENINTJ_INBOUND_TOKEN/);
+    expect(assertInboundBindSafe("0.0.0.0", env)).toMatch(/OPENINTJ_(API|INBOUND)_TOKEN/);
     expect(assertInboundBindSafe("127.0.0.1", env)).toBeUndefined();
     env[INBOUND_TOKEN_ENV] = "secret-token";
     expect(assertInboundBindSafe("0.0.0.0", env)).toBeUndefined();

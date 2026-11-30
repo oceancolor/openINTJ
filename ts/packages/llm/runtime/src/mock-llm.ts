@@ -1,4 +1,11 @@
-import type { ChatMessage, ChatOptions, LlmClient, LlmStatus } from "@openintj/core";
+import type {
+  ChatMessage,
+  ChatOptions,
+  LlmClient,
+  LlmStatus,
+  MediaGenerationOptions,
+  MediaGenerationResult,
+} from "@openintj/core";
 
 /** 显式 mock LLM：不依赖 Hunyuan，状态 mode=mock 可识别。 */
 export class MockLlmClient implements LlmClient {
@@ -32,5 +39,22 @@ export class MockLlmClient implements LlmClient {
       status: "connected",
       visionSupported: false,
     };
+  }
+
+  /** P2-6: mock returns a tiny placeholder so contract tests need no live API. */
+  async generateVideo(
+    prompt: string,
+    _opts?: MediaGenerationOptions,
+  ): Promise<MediaGenerationResult> {
+    const body = new TextEncoder().encode(`[mock-video] ${prompt.slice(0, 80)}`);
+    return { mimeType: "video/mp4", bytes: body, jobId: "mock-video-job" };
+  }
+
+  async generate3D(
+    prompt: string,
+    _opts?: MediaGenerationOptions,
+  ): Promise<MediaGenerationResult> {
+    const body = new TextEncoder().encode(`[mock-3d] ${prompt.slice(0, 80)}`);
+    return { mimeType: "model/gltf-binary", bytes: body, jobId: "mock-3d-job" };
   }
 }

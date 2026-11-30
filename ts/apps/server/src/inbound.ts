@@ -1,11 +1,14 @@
 import type { Context, Next } from "hono";
 
 /**
- * P2-1 inbound surface helpers: read-only whitelist + optional bearer token.
- * Non-loopback binds require a token so the command plane stays off the public net.
+ * P2-1 / P2-2 daemon auth helpers.
+ * - Inbound read-only surface: OPENINTJ_INBOUND_TOKEN
+ * - Full /api command plane: OPENINTJ_API_TOKEN (falls back to inbound token)
+ * Non-loopback binds require at least one token.
  */
 
 export const INBOUND_TOKEN_ENV = "OPENINTJ_INBOUND_TOKEN";
+export const API_TOKEN_ENV = "OPENINTJ_API_TOKEN";
 
 export const resolveInboundToken = (
   env: NodeJS.ProcessEnv = process.env,
@@ -14,7 +17,14 @@ export const resolveInboundToken = (
   return raw && raw.length > 0 ? raw : undefined;
 };
 
-/** True for loopback hosts that keep the inbound surface local-only by default. */
+/** API token, or inbound token when API-specific token is unset (one secret for both). */
+export const resolveApiToken = (env: NodeJS.ProcessEnv = process.env): string | undefined => {
+  const api = env[API_TOKEN_ENV]?.trim();
+  if (api && api.length > 0) return api;
+  return resolveInboundToken(env);
+};
+
+/** True for loopback hosts that keep the daemon local-only by default. */
 export const isLoopbackHost = (host: string): boolean => {
   const h = host.trim().toLowerCase();
   return (
@@ -35,10 +45,10 @@ export const assertInboundBindSafe = (
   env: NodeJS.ProcessEnv = process.env,
 ): string | undefined => {
   if (isLoopbackHost(host)) return undefined;
-  if (resolveInboundToken(env)) return undefined;
+  if (resolveApiToken(env)) return undefined;
   return (
-    `P2-1: HOST=${host} is not loopback; set ${INBOUND_TOKEN_ENV} before exposing the daemon, ` +
-    `or bind HOST=127.0.0.1. Refusing to start without inbound auth.`
+    `P2-2: HOST=${host} is not loopback; set ${API_TOKEN_ENV} or ${INBOUND_TOKEN_ENV} before exposing the daemon, ` +
+    `or bind HOST=127.0.0.1. Refusing to start without auth.`
   );
 };
 
@@ -48,8 +58,10 @@ const extractPresentedToken = (c: Context): string | undefined => {
     const m = /^Bearer\s+(.+)$/i.exec(auth);
     if (m?.[1]?.trim()) return m[1].trim();
   }
-  const header = c.req.header("x-openintj-inbound-token")?.trim();
-  return header && header.length > 0 ? header : undefined;
+  const inboundHeader = c.req.header("x-openintj-inbound-token")?.trim();
+  if (inboundHeader && inboundHeader.length > 0) return inboundHeader;
+  const apiHeader = c.req.header("x-openintj-api-token")?.trim();
+  return apiHeader && apiHeader.length > 0 ? apiHeader : undefined;
 };
 
 /**
@@ -63,7 +75,6 @@ export const inboundAuthMiddleware = async (c: Context, next: Next): Promise<Res
     return;
   }
   const path = c.req.path;
-  // Mounted under /inbound/v1 → path may be relative to mount ("/healthz") or absolute.
   if (path === "/healthz" || path.endsWith("/inbound/v1/healthz")) {
     await next();
     return;
@@ -74,6 +85,29 @@ export const inboundAuthMiddleware = async (c: Context, next: Next): Promise<Res
       {
         error: "inbound_unauthorized",
         hint: `Provide Authorization: Bearer <${INBOUND_TOKEN_ENV}> or X-OpenINTJ-Inbound-Token`,
+      },
+      401,
+    );
+  }
+  await next();
+};
+
+/**
+ * P2-2: when OPENINTJ_API_TOKEN (or inbound fallback) is set, require it on /api/*.
+ * Root /healthz stays open for liveness.
+ */
+export const apiAuthMiddleware = async (c: Context, next: Next): Promise<Response | void> => {
+  const expected = resolveApiToken();
+  if (!expected) {
+    await next();
+    return;
+  }
+  const presented = extractPresentedToken(c);
+  if (!presented || presented !== expected) {
+    return c.json(
+      {
+        error: "api_unauthorized",
+        hint: `Provide Authorization: Bearer <${API_TOKEN_ENV}|${INBOUND_TOKEN_ENV}> or X-OpenINTJ-Api-Token`,
       },
       401,
     );

@@ -122,6 +122,8 @@ import {
   createPromptSectionRegistry,
   createSubagentSpawner,
   prepareRunPrelude,
+  resolveSubagentLimits,
+  resolveSubagentsEnabled,
   runCompactCommand,
 } from "@openintj/runtime";
 import { type QuietHours, SchedulerService } from "@openintj/scheduler";
@@ -243,7 +245,7 @@ export interface AgentOptions {
   enableCompaction?: boolean;
   /** RFC-012：压缩参数（压力阈值 tokens / 保留最近轮数）。 */
   compaction?: { pressureTokens?: number; keepRecentTurns?: number };
-  /** RFC-012 S3: in-process subagents (delegate_task tool). Default off; env OPENINTJ_SUBAGENTS=1. */
+  /** RFC-012 S3 / P2-3: in-process subagents (delegate_task). Default on; OPENINTJ_SUBAGENTS=0 to disable. */
   enableSubagents?: boolean;
   /** RFC-012 S3: subagent tool risk ceiling (default read; env OPENINTJ_SUBAGENT_MAX_RISK). */
   subagentMaxRisk?: ToolRisk;
@@ -623,7 +625,9 @@ const buildAgentCore = (
 
   // RFC-012: compaction driver (pressure check per run + /compact command).
   const compactionEnabled = opts.enableCompaction ?? process.env["OPENINTJ_COMPACT"] !== "0";
-  const subagentsEnabled = opts.enableSubagents ?? process.env["OPENINTJ_SUBAGENTS"] === "1";
+  // P2-3: subagents default on; OPENINTJ_SUBAGENTS=0 to disable.
+  const subagentsEnabled = resolveSubagentsEnabled(opts.enableSubagents);
+  const subagentLimits = resolveSubagentLimits();
   const subagentMaxRisk: ToolRisk =
     opts.subagentMaxRisk ??
     (TOOL_RISK_ORDER.includes(process.env["OPENINTJ_SUBAGENT_MAX_RISK"] as ToolRisk)
@@ -1181,6 +1185,9 @@ const attachRun = (core: ReturnType<typeof buildAgentCore>): AssembledAgent => {
   // RFC-012 S3: subagent spawner; the delegate tool is registered only when
   // enabled, and children run as isolated journal conversations.
   const subagents = createSubagentSpawner({
+    maxConcurrent: subagentLimits.maxConcurrent,
+    maxDepth: subagentLimits.maxDepth,
+    timeoutMs: subagentLimits.timeoutMs,
     // RFC-012 S3: children run under a tool ceiling (default read-risk
     // only), resolved per spawn and enforced via a fresh ToolHub scope.
     tools: () =>

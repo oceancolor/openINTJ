@@ -21,6 +21,26 @@ export interface SubagentRecord {
   tools?: readonly string[];
 }
 
+/** P2-3: default on; kill-switch OPENINTJ_SUBAGENTS=0. */
+export const resolveSubagentsEnabled = (
+  enableSubagents: boolean | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean => enableSubagents ?? env["OPENINTJ_SUBAGENTS"] !== "0";
+
+/** P2-3: 对标 5 路并行；深度默认 1（子代不可再委派）。 */
+export const resolveSubagentLimits = (
+  env: NodeJS.ProcessEnv = process.env,
+): { maxConcurrent: number; maxDepth: number; timeoutMs: number } => {
+  const concurrent = Number.parseInt(env["OPENINTJ_SUBAGENT_MAX_CONCURRENT"] ?? "5", 10);
+  const depth = Number.parseInt(env["OPENINTJ_SUBAGENT_MAX_DEPTH"] ?? "1", 10);
+  const timeout = Number.parseInt(env["OPENINTJ_SUBAGENT_TIMEOUT_MS"] ?? "120000", 10);
+  return {
+    maxConcurrent: Number.isFinite(concurrent) && concurrent > 0 ? concurrent : 5,
+    maxDepth: Number.isFinite(depth) && depth > 0 ? depth : 1,
+    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 120_000,
+  };
+};
+
 export interface SubagentSpawnerOpts {
   /**
    * Host-provided child runner: execute one full agent turn in the child

@@ -3,9 +3,11 @@ import type { LlmProviderId } from "@openintj/model-runtime";
 import { loadOpenintjEnv, summarizeLlmEnv } from "@openintj/shared";
 import { assembleServerAgent, type ServerAgent } from "./agent.js";
 import {
+  API_TOKEN_ENV,
   assertInboundBindSafe,
   INBOUND_TOKEN_ENV,
   isLoopbackHost,
+  resolveApiToken,
   resolveInboundToken,
 } from "./inbound.js";
 import { buildApp } from "./routes.js";
@@ -28,7 +30,7 @@ export interface StartedServer {
 
 /**
  * P2-1 daemon entry: assemble agent, start scheduler, bind HTTP.
- * Non-loopback HOST requires OPENINTJ_INBOUND_TOKEN.
+ * Non-loopback HOST requires OPENINTJ_API_TOKEN or OPENINTJ_INBOUND_TOKEN.
  */
 export const startServer = async (opts: StartServerOpts = {}): Promise<StartedServer> => {
   if (!opts.skipEnvLoad) {
@@ -72,9 +74,13 @@ export const startServer = async (opts: StartServerOpts = {}): Promise<StartedSe
   );
 
   const inboundAuth = Boolean(resolveInboundToken());
+  const apiAuth = Boolean(resolveApiToken());
   console.log(
-    `[OpenINTJ server] inbound: /inbound/v1 read-only; auth=${inboundAuth ? "token" : "open(local)"}` +
-      `${isLoopbackHost(host) ? "" : ` (non-loopback; ${INBOUND_TOKEN_ENV} required)`}`,
+    `[OpenINTJ server] inbound: /inbound/v1 read-only; auth=${inboundAuth ? "token" : "open(local)"}`,
+  );
+  console.log(
+    `[OpenINTJ server] api: /api/*; auth=${apiAuth ? "token" : "open(local)"}` +
+      `${isLoopbackHost(host) ? "" : ` (non-loopback; ${API_TOKEN_ENV}|${INBOUND_TOKEN_ENV} required)`}`,
   );
 
   const app = buildApp(agent);
