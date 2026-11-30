@@ -471,6 +471,71 @@ export const buildApp = (agent: ServerAgent): Hono => {
     return c.json({ recent: list, mode });
   });
 
+  // P2-4：影子记忆候选人审（对齐 desktop MemoryPanel / IPC）
+  app.get("/api/memory/status", async (c) => {
+    try {
+      const status = await agent.persistentStore.memoryStatus();
+      return c.json(status);
+    } catch (error) {
+      return c.json(
+        { error: "memory_status_unavailable", message: error instanceof Error ? error.message : String(error) },
+        503,
+      );
+    }
+  });
+
+  app.get("/api/memory/candidates", async (c) => {
+    try {
+      const limitRaw = c.req.query("limit");
+      const limit = limitRaw ? Number(limitRaw) : 100;
+      const candidates = await agent.persistentStore.listMemoryCandidates({
+        limit: Number.isFinite(limit) && limit > 0 ? Math.min(limit, 500) : 100,
+      });
+      return c.json({ total: candidates.length, candidates });
+    } catch (error) {
+      return c.json(
+        {
+          error: "canonical_unavailable",
+          hint: "Enable real persistence + useCanonical (OPENINTJ_DATA_DIR) for shadow candidates",
+          message: error instanceof Error ? error.message : String(error),
+        },
+        503,
+      );
+    }
+  });
+
+  app.post("/api/memory/candidates/:id/approve", async (c) => {
+    try {
+      const out = await agent.persistentStore.reviewMemoryCandidate(
+        c.req.param("id"),
+        "approve",
+        "server-api",
+      );
+      return c.json(out);
+    } catch (error) {
+      return c.json(
+        { error: "review_failed", message: error instanceof Error ? error.message : String(error) },
+        404,
+      );
+    }
+  });
+
+  app.post("/api/memory/candidates/:id/reject", async (c) => {
+    try {
+      const out = await agent.persistentStore.reviewMemoryCandidate(
+        c.req.param("id"),
+        "reject",
+        "server-api",
+      );
+      return c.json(out);
+    } catch (error) {
+      return c.json(
+        { error: "review_failed", message: error instanceof Error ? error.message : String(error) },
+        404,
+      );
+    }
+  });
+
   app.get("/api/audit", async (c) => {
     const parsed = AuditQuerySchema.safeParse(c.req.query());
     if (!parsed.success) {

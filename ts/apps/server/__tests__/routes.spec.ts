@@ -106,6 +106,20 @@ describe("server routes (Hono fetch handler)", () => {
     expect(Array.isArray(body.results)).toBe(true);
   });
 
+  it("P2-4: /api/memory/candidates 在无 canonical 时 503，有路由面", async () => {
+    const agent = await assembleServerAgent({ llmProvider: "mock" });
+    const app = buildApp(agent);
+    const list = await app.request("/api/memory/candidates");
+    // 默认 memory 模式无 canonical → 503；路由必须存在
+    expect([200, 503]).toContain(list.status);
+    if (list.status === 503) {
+      const body = (await list.json()) as { error?: string };
+      expect(body.error).toMatch(/canonical|unavailable/i);
+    }
+    const bad = await app.request("/api/memory/candidates/nope/approve", { method: "POST" });
+    expect([404, 503]).toContain(bad.status);
+  });
+
   it("/api/profile supports CRUD + export (RFC-014)", async () => {
     const agent = await assembleServerAgent({ llmProvider: "mock" });
     const app = buildApp(agent);

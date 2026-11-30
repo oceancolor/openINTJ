@@ -30,3 +30,13 @@ ts/apps/desktop/.cache/
 .env.local
 .env.*.local
 
+# Godot formal-gate：第三方 toolkit 克隆与工程内 addon 拷贝（由 godot-start-formal.ps1 装配）
+scripts/_godot-mcp-toolkit/
+scripts/godot-formal-project/addons/
+scripts/godot-formal-project/.godot/
+
+# 本地探针 / 验收临时产物
+docs/_p0-acceptance-run.json
+ts/apps/cli/_blender-look-*.json
+ts/apps/cli/artifacts/
+

@@ -680,7 +680,7 @@ $env:OPENINTJ_BLENDER_MCP='1'
 npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 ```
 
-**仍开放**：Godot 实机截图回灌；全库 audit FINDING 资产（本仓仍 0）；200 轮 A/B；产品分重评（建站/办公 ≥3/5）。
+**仍开放（当时）**：Godot 实机截图回灌；全库 audit FINDING 资产（本仓仍 0）；200 轮 A/B；产品分重评（建站/办公 ≥3/5，见 §12.11）。
 
 ### 12.10 P1 缺口补齐（2026-11-25）
 
@@ -689,6 +689,37 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | CLI 影子记忆 | ✅ | `assembleAgentAsync` + `OPENINTJ_DATA_DIR`/`dataDir` → canonical；`ShadowWriterPipeline`（`OPENINTJ_MEMORY_WRITER`）；矩阵 `shadow_memory.cli=opt_in` |
 | 搜索配置 UX | ✅ | 设置页「联网搜索」：provider + CredentialStore(`web-search`)；热重装；未配置提示指向设置 |
 | Office 自动选用 | ✅ | 桌面 host_fallback：`resolveHostArtifactFallback` 优先 `create_docx/pptx/xlsx`，无工具时仍 `.md` 降级 |
+
+### 12.11 产品分重评（2026-11-27）
+
+> 口径同 §2：框架可达性 0–5，≥3 可用。入口：`ts/apps/cli/__tests__/product-rescore.harness.spec.ts`（工具面）+ §12.9 正式门（hy4）。
+
+| 场景 | 旧分 | 新分 | 依据 |
+|---|---:|---:|---|
+| 建站（带后端） | 1.4 | **3.2/5** | 13 写+读不被配额拦；`start_server`/`http_request`/`run_tests`/`typecheck` 已装配；探活 200 OK；HTML 预览 kind。扣分：默认仍不开命令、无一键「写→起服→探活」产品编排 |
+| 办公原生格式 | 0.7 | **3.6/5** | `create_docx/pptx/xlsx` 魔数 `PK\x03\x04`；hy4 7-2 真 OOXML；host_fallback 自动选用。扣分：框选局部改写 / 与本地 Office 双向同步仍无 |
+
+**P1 完成标志对照**：建站 ≥3 ✅；办公原生 ≥3 ✅；Blender 实机 ✅；Godot 见 §12.12；假审查闸门 P1-10 ✅。
+
+### 12.12 Godot 实机正式门（2026-11-27）
+
+> 入口：`ts/apps/cli/__tests__/godot-mcp.formal.harness.spec.ts`  
+> 启动：`scripts/godot-start-formal.ps1`（工程 `scripts/godot-formal-project` + NPGameDev MCP Toolkit）  
+> 开关：`OPENINTJ_FORMAL_GATES=1` + `OPENINTJ_GODOT_MCP=1`（可选 `OPENINTJ_GODOT_PROJECT`）
+
+| 正式门 | 结果 | 证据摘要 |
+|---|---|---|
+| Godot MCP 实机 | ✅ | 本机 `D:\Godot_v4.7`；插件 `:6550`；`npx @npgamedev/godot-mcp-server`（cwd=工程）；`discover_tools→editor_advanced` → `editor_screenshot` → `content.len=2`（`image/png` dataUrl + text） |
+
+### 12.13 P2-4 起步：可信记忆人审 API（2026-11-27）
+
+| 项 | 结果 | 说明 |
+|---|---|---|
+| Server 候选人审 | ✅ 起步 | `GET /api/memory/candidates`、`POST .../approve|reject`、`GET /api/memory/status`（对齐 desktop MemoryPanel） |
+| Desktop 人审台 | ✅ 已有 | IPC + MemoryPanel（此前已接） |
+| 误存率决策门 / CLI 人审 | ⏳ | 仍挂：`writer-eval` 发布误存率 + CLI 审批面；激活时间表未出 |
+
+**仍开放（P2）**：P2-1 入站+daemon；P2-2 鉴权；P2-3 多 Agent 默认开；P2-5 HTTP MCP；P2-6/7 生视频/腾讯文档；200 轮 A/B；audit FINDING 资产。
 
 ---
 
