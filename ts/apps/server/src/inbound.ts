@@ -1,14 +1,21 @@
+import type { AuthContext } from "@openintj/shared";
+import {
+  API_TOKEN_ENV,
+  INBOUND_TOKEN_ENV,
+  resolveAuthContextFromBearer,
+  resolveApiOrInboundToken,
+} from "@openintj/shared";
 import type { Context, Next } from "hono";
 
 /**
- * P2-1 / P2-2 daemon auth helpers.
+ * P2-1 / P2-2 / P3-3 daemon auth helpers.
  * - Inbound read-only surface: OPENINTJ_INBOUND_TOKEN
  * - Full /api command plane: OPENINTJ_API_TOKEN (falls back to inbound token)
+ * - AuthContext (principalId) attached when bearer matches (RFC-023)
  * Non-loopback binds require at least one token.
  */
 
-export const INBOUND_TOKEN_ENV = "OPENINTJ_INBOUND_TOKEN";
-export const API_TOKEN_ENV = "OPENINTJ_API_TOKEN";
+export { API_TOKEN_ENV, INBOUND_TOKEN_ENV };
 
 export const resolveInboundToken = (
   env: NodeJS.ProcessEnv = process.env,
@@ -18,11 +25,14 @@ export const resolveInboundToken = (
 };
 
 /** API token, or inbound token when API-specific token is unset (one secret for both). */
-export const resolveApiToken = (env: NodeJS.ProcessEnv = process.env): string | undefined => {
-  const api = env[API_TOKEN_ENV]?.trim();
-  if (api && api.length > 0) return api;
-  return resolveInboundToken(env);
-};
+export const resolveApiToken = (env: NodeJS.ProcessEnv = process.env): string | undefined =>
+  resolveApiOrInboundToken(env)?.token;
+
+declare module "hono" {
+  interface ContextVariableMap {
+    auth?: AuthContext;
+  }
+}
 
 /** True for loopback hosts that keep the daemon local-only by default. */
 export const isLoopbackHost = (host: string): boolean => {
@@ -93,7 +103,8 @@ export const inboundAuthMiddleware = async (c: Context, next: Next): Promise<Res
 };
 
 /**
- * P2-2: when OPENINTJ_API_TOKEN (or inbound fallback) is set, require it on /api/*.
+ * P2-2 / P3-3: when OPENINTJ_API_TOKEN (or inbound fallback) is set, require it on /api/*.
+ * On success, attach AuthContext (principalId) for downstream handlers.
  * Root /healthz stays open for liveness.
  */
 export const apiAuthMiddleware = async (c: Context, next: Next): Promise<Response | void> => {
@@ -103,7 +114,8 @@ export const apiAuthMiddleware = async (c: Context, next: Next): Promise<Respons
     return;
   }
   const presented = extractPresentedToken(c);
-  if (!presented || presented !== expected) {
+  const auth = resolveAuthContextFromBearer(presented);
+  if (!auth) {
     return c.json(
       {
         error: "api_unauthorized",
@@ -112,5 +124,6 @@ export const apiAuthMiddleware = async (c: Context, next: Next): Promise<Respons
       401,
     );
   }
+  c.set("auth", auth);
   await next();
 };

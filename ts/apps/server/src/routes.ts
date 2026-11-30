@@ -107,7 +107,8 @@ export const buildApp = (agent: ServerAgent): Hono => {
 
   app.get("/api/status", async (c) => {
     const s = await agent.status();
-    return c.json(s);
+    const auth = c.get("auth");
+    return c.json(auth ? { ...s, auth } : s);
   });
 
   app.post("/api/chat", async (c) => {

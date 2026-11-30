@@ -52,4 +52,23 @@ describe("P2-2 api auth", () => {
       await agent.close();
     }
   });
+
+  it("P3-3: AuthContext principal is attached on authenticated /api/status", async () => {
+    process.env[API_TOKEN_ENV] = "api-secret";
+    process.env["OPENINTJ_API_PRINCIPAL"] = "wave1-user";
+    const agent = await assembleServerAgent({ llmProvider: "mock" });
+    try {
+      const app = buildApp(agent);
+      const ok = await app.request("/api/status", {
+        headers: { Authorization: "Bearer api-secret" },
+      });
+      expect(ok.status).toBe(200);
+      const body = (await ok.json()) as { auth?: { principalId?: string; source?: string } };
+      expect(body.auth?.principalId).toBe("wave1-user");
+      expect(body.auth?.source).toBe("api_token");
+    } finally {
+      delete process.env["OPENINTJ_API_PRINCIPAL"];
+      await agent.close();
+    }
+  });
 });

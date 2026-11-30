@@ -838,10 +838,21 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 |---|---|
 | 排期 | ✅ 写入 §9.6（P3-1…P3-8）+ §9.4 依赖扩展 |
 | 策略 | 混合轨：Wave1 还债∥OAuth；Wave2 激活/文档；Wave3 媒体/拆图 |
-| RFC 正文 | ⏸ 按 §9.6「何时开写」门槛再写；本批不建空 RFC 文件 |
-| 开工 | ⏸ 排期已立项，**代码尚未开工** |
+| RFC 正文 | RFC-023 已起草（见 §12.18）；024–026 仍按门槛开写 |
+| 开工 | → 见 **§12.18** |
 
-下一迭代默认入口：**P3-1 ∥ P3-2 ∥ RFC-023 起草（P3-3）**。
+下一迭代（Wave 1 后）：**P3-4（数据门）或 P3-5（OAuth provider）**。
+
+### 12.18 P3 Wave 1 开工（2026-11-30）
+
+| # | 结果 | 证据 |
+|---|---|---|
+| P3-1 | ✅ 最小回流 | `audit-p0-*.spec.ts`（执行闸门 / outcomeSignal / sk- 脱敏）；可 `grep FINDING` |
+| P3-2 | ✅ fixture 臂 | `audit-classifier-ab-200.spec.ts`：200 样例；external 臂错判率 ≤0.1；self 臂禁止错误全 confidence=1；live 另门 `OPENINTJ_CLASSIFIER_AB_LIVE` |
+| P3-3 | ✅ 起草+起步 | RFC-023；`AuthContext` + `resolveCredential`；`/api/status` 带回 `auth.principalId` |
+| OAuth live provider | ⏸ | 留给 P3-5 / RFC-023 续写 |
+
+**Wave 1 代码入口已开。** 下一优先：P3-4（G-field 数据）或 P3-5（依赖 OAuth provider 落地）。
 
 ---
 
