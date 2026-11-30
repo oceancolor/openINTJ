@@ -516,7 +516,7 @@ Wave3:  P3-3 ──> P3-6
 | RFC-023 | Wave 1 开工即起草（P3-3） |
 | RFC-024 | ✅ P3-5（门槛已满足；正文见 `docs/rfcs/RFC-024-tencent-docs-live.md`） |
 | RFC-025 | ✅ P3-6（正文见 `docs/rfcs/RFC-025-tokenhub-video-3d.md`；真网仍依赖控制台开通） |
-| RFC-026 | Wave 3 开工前；须显式反向 RFC-007 动态拆图非目标 |
+| RFC-026 | ✅ P3-7（正文见 `docs/rfcs/RFC-026-llm-dynamic-plan.md`；显式反向 RFC-007 非目标） |
 
 #### 明确不进 P3 必做
 
@@ -821,7 +821,7 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | # | 结果 | 证据 / 边界 |
 |---|---|---|
 | P2-2 | ✅ 骨架 | `OPENINTJ_API_TOKEN`（可回落 inbound）保护 `/api/*`；非本机须令牌；OAuth/企业 IdP 仍属后续 RFC |
-| P2-3 | ✅ 默认开 | `OPENINTJ_SUBAGENTS` 默认开（`=0` 关）；`MAX_CONCURRENT` 默认 5；LLM 动态拆图仍独立 RFC |
+| P2-3 | ✅ 默认开 | `OPENINTJ_SUBAGENTS` 默认开（`=0` 关）；`MAX_CONCURRENT` 默认 5；动态拆图见 **P3-7 / RFC-026** |
 | P2-4 | ✅ 门控 | `memoryStatus.review` tally；`activation-gate` G-field≥50 + `OPENINTJ_MEMORY_AUTO_APPLY` fail-closed；**默认仍不自动晋升** |
 | P2-5 | ✅ 骨架 | RFC-022；`createHttpSseTransport`；`OPENINTJ_MCP_SERVERS` 支持 `url`+`tokenEnv` |
 | P2-6 | ✅ 契约 | `LlmClient.generateVideo?/generate3D?`；`MockLlmClient` + poll；真调用见 **P3-6 / §12.21** |
@@ -838,10 +838,10 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 |---|---|
 | 排期 | ✅ 写入 §9.6（P3-1…P3-8）+ §9.4 依赖扩展 |
 | 策略 | 混合轨：Wave1 还债∥OAuth；Wave2 激活/文档；Wave3 媒体/拆图 |
-| RFC 正文 | RFC-023 ✅；RFC-024 ✅；RFC-025 ✅（§12.21）；026 仍按门槛开写 |
+| RFC 正文 | RFC-023…025 ✅；RFC-026 ✅（§12.22）；P3-8 仍证据门 |
 | 开工 | → 见 **§12.18** |
 
-下一迭代：~~P3-6~~ → **P3-7**（LLM 动态拆图 / RFC-026）或 P3-8 证据门。
+下一迭代：~~P3-7~~ → **P3-8**（仅新 profile 证明 CPU-bound）或收口复盘。
 
 ### 12.18 P3 Wave 1 开工（2026-11-30）
 
@@ -896,7 +896,31 @@ npx vitest run __tests__/blender-mcp.formal.harness.spec.ts
 | Capability | ✅ | `video_generation` / `mesh_generation` = opt_in |
 | 单测 | ✅ | `video-3d.spec.ts` + execution skip 门 |
 
-**P3-6 最小关闭。** 真调用需 TokenHub 开通 hy-video / hy-3d；CI mock。下一优先：**P3-7**。
+**P3-6 最小关闭。** CI mock。
+
+#### 真网冒烟（2026-11-30）
+
+| 能力 | 结果 | 备注 |
+|---|---|---|
+| hy-3d-3.1 | ✅ | live submit/query；下载 glb ≈20MB；`jobId=1518849606271516672` |
+| hy-video-v1.5 | ❌ 402 | API：未开通该服务后付费/无免费额度（模型 ID 正确；`hy-video-1.5` 已不存在） |
+
+请在 TokenHub 控制台 **在线推理** 对 **HY-Video-1.5 / `hy-video-v1.5`** 单独启用后付费后再测视频。脚本：`ts/packages/llm/hunyuan/scripts/live-media-smoke.mjs`。
+
+### 12.22 P3-7 LLM 动态拆图（2026-11-30）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| RFC-026 | ✅ | 反向 RFC-007「首期不做」；opt-in + 硬帽 |
+| 规划器 | ✅ | `createDynamicPlan` / `validateDynamicPlanSteps` |
+| 有界帽 | ✅ | maxNodes≤16、maxDepth≤8、action 白名单 |
+| TaskPool | ✅ | 三端 `processInputDynamic` → `planGraphToTaskGraph` |
+| Subagent | ✅ | CLI：`delegate_task` 节点 → spawner |
+| Fallback | ✅ | 非法 JSON/越界/环 → 模板图 |
+| 假完成 | ✅ | 步骤恒 `pending`；失败不宣称完成 |
+| 单测 | ✅ | `dynamic-planner.spec.ts` |
+
+**P3-7 最小关闭**（默认仍模板；`OPENINTJ_DYNAMIC_PLAN=1` 开启）。下一优先：**P3-8** 或复盘。
 
 ---
 

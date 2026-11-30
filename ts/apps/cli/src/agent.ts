@@ -1079,13 +1079,45 @@ const attachRun = (core: ReturnType<typeof buildAgentCore>): AssembledAgent => {
         // Explicit TaskPool wins for eligible complex tasks; self-consistency remains
         // the fallback for all other tasks.
         if (orchestrationMode === "taskpool" && core.taskPool && cls) {
-          const { plan } = core.control.processInput(workQuery, cls.label);
-          const graph = planGraphToTaskGraph(plan);
+          // P3-7: optional LLM dynamic DAG (OPENINTJ_DYNAMIC_PLAN=1) → TaskPool.
+          const planned = await core.control.processInputDynamic(workQuery, cls.label, {
+            llm: runOpts.llm ?? core.llm,
+            ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+          });
+          const graph = planGraphToTaskGraph(planned.plan);
           const poolResult = await core.taskPool.submitRun(graph, async (node, ctx) => {
+            // delegate_task nodes: prefer in-process subagent when enabled.
+            if (node.action === "delegate_task" && core.subagentsEnabled && agent.subagents) {
+              const child = await agent.subagents.spawn({
+                task: `${node.description}\n${ctx.goalInput}`,
+                label: node.id,
+              });
+              return {
+                traceId: ctx.traceId,
+                status: child.status === "completed" ? "completed" : "failed",
+                finalAnswer: child.finalAnswer ?? child.error ?? "",
+                iterations: 0,
+                reactTotalSteps: 0,
+                totalTokensSpent: 0,
+                durationMs: (child.endedAt ?? Date.now()) - child.startedAt,
+                trajectory: [],
+              } as never;
+            }
             const stepQuery = `[${node.description}]（步骤 ${node.id}/${node.action}）\n${ctx.goalInput}`;
             return core.runTao(stepQuery, taoOpts(ctx.traceId, ctx.signal));
           });
           result = synthesizeTaskPoolAnswer(poolResult, workQuery);
+          if (planned.dynamic?.source === "llm") {
+            result = {
+              ...result,
+              metrics: { ...(result.metrics ?? {}), dynamicPlanLlm: 1 },
+            } as typeof result;
+          } else if (planned.dynamic?.source === "template_fallback") {
+            result = {
+              ...result,
+              metrics: { ...(result.metrics ?? {}), dynamicPlanFallback: 1 },
+            } as typeof result;
+          }
         } else if (orchestrationMode === "self-consistency" && core.selfConsistency) {
           const { fulfilled } = await forkJoin(
             Array.from({ length: core.selfConsistency.samples }, (_, i) => i),

@@ -1639,12 +1639,21 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
         };
       } else {
         if (orchestrationMode === "taskpool" && taskPool && cls) {
-          const { plan } = control.processInput(workQuery, cls.label);
-          const graph = planGraphToTaskGraph(plan);
+          // P3-7: OPENINTJ_DYNAMIC_PLAN=1 → LLM bounded DAG → TaskPool.
+          const planned = await control.processInputDynamic(workQuery, cls.label, {
+            llm: runOpts.llm ?? llm,
+            ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+          });
+          const graph = planGraphToTaskGraph(planned.plan);
           const poolResult = await taskPool.submitRun(graph, (node, ctx) =>
             runTaskPoolNode(node, ctx, taoOpts(ctx.traceId, ctx.signal)),
           );
           const synthesized = synthesizeTaskPoolAnswer(poolResult, workQuery);
+          if (planned.dynamic?.source === "llm") {
+            synthesized.metrics = { ...(synthesized.metrics ?? {}), dynamicPlanLlm: 1 };
+          } else if (planned.dynamic?.source === "template_fallback") {
+            synthesized.metrics = { ...(synthesized.metrics ?? {}), dynamicPlanFallback: 1 };
+          }
           const poolUsable =
             poolResult.status === "completed" &&
             [...poolResult.results.values()].some((r) => r.finalAnswer.trim().length > 0);

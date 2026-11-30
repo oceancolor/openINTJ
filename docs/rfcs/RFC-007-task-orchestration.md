@@ -11,7 +11,8 @@
 
 在现有 `TaskQueue` / `SharedContext` / `Semaphore` 原语之上，新增 **TaskPool** 门面，将 ControlPlane **模板** `PlanGraph` 转为 `TaskGraph` 并按依赖**有界并行**执行多个 Tao worker。
 
-**首期不做**：LLM 动态拆图、跨进程调度、TaoLoop 内部并行、worker_threads 承载 Agent。
+**首期不做**：跨进程调度、TaoLoop 内部并行、worker_threads 承载 Agent。  
+**LLM 动态拆图**：原首期非目标；已由 **RFC-026 / P3-7** 以 opt-in + 硬帽放开（默认仍用模板 DAG）。
 
 ## 领域模型
 

@@ -1376,12 +1376,27 @@ export const assembleServerAgent = async (opts: ServerAgentOpts = {}): Promise<S
           Boolean(selfConsistency),
         );
         if (orchestrationMode === "taskpool" && taskPool && cls) {
-          const { plan } = control.processInput(workQuery, cls.label);
-          const graph = planGraphToTaskGraph(plan);
+          // P3-7: OPENINTJ_DYNAMIC_PLAN=1 → LLM bounded DAG → TaskPool.
+          const planned = await control.processInputDynamic(workQuery, cls.label, {
+            llm: runOpts.llm ?? llm,
+            ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+          });
+          const graph = planGraphToTaskGraph(planned.plan);
           const poolResult = await taskPool.submitRun(graph, (node, ctx) =>
             runTaskPoolNode(node, ctx, taoOpts(ctx.traceId, ctx.signal)),
           );
           result = synthesizeTaskPoolAnswer(poolResult, workQuery);
+          if (planned.dynamic?.source === "llm") {
+            result = {
+              ...result,
+              metrics: { ...(result.metrics ?? {}), dynamicPlanLlm: 1 },
+            } as typeof result;
+          } else if (planned.dynamic?.source === "template_fallback") {
+            result = {
+              ...result,
+              metrics: { ...(result.metrics ?? {}), dynamicPlanFallback: 1 },
+            } as typeof result;
+          }
         } else if (orchestrationMode === "self-consistency" && selfConsistency) {
           // 方向一/二：并行多采样 + 投票。forkJoin 会发 forkjoin.* 事件 → OTel span/metric。
           const { fulfilled } = await forkJoin(

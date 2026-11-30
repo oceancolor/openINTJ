@@ -2,9 +2,16 @@ import {
   type Command,
   CommandSchema,
   CommandType,
+  type LlmClient,
   TaskType,
   type TaskTypeType,
 } from "@openintj/core";
+import {
+  type DynamicPlanResult,
+  createDynamicPlan,
+  resolveDynamicPlanCaps,
+  resolveDynamicPlanEnabled,
+} from "./dynamic-planner.js";
 import { GoalParser } from "./goal-parser.js";
 import type { PlanGraph } from "./plan-graph.js";
 import { Planner } from "./planner.js";
@@ -32,6 +39,28 @@ export class ControlPlane {
     const goal = this.goalParser.parse(rawInput, taskType);
     const plan = this.planner.createPlan(goal);
     return { goal, plan };
+  }
+
+  /**
+   * P3-7: when OPENINTJ_DYNAMIC_PLAN=1 and llm provided, try LLM DAG then
+   * fall back to template. Otherwise identical to processInput.
+   */
+  async processInputDynamic(
+    rawInput: string,
+    taskType: TaskTypeType = TaskType.GENERAL_CHAT,
+    opts: { llm?: LlmClient; signal?: AbortSignal; force?: boolean } = {},
+  ): Promise<{ goal: ParsedGoal; plan: PlanGraph; dynamic?: DynamicPlanResult }> {
+    const base = this.processInput(rawInput, taskType);
+    const enabled = opts.force || resolveDynamicPlanEnabled();
+    if (!enabled || !opts.llm) return base;
+    const dynamic = await createDynamicPlan({
+      goal: base.goal,
+      llm: opts.llm,
+      templateFallback: base.plan,
+      caps: resolveDynamicPlanCaps(),
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+    return { goal: base.goal, plan: dynamic.plan, dynamic };
   }
 
   makePlanCommand(payload: Record<string, unknown>): Command {
