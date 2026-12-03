@@ -153,24 +153,63 @@ export const SystemPanel: React.FC = () => {
       {error ? <div className="shrink-0 px-2 pt-1 text-signal">[错误] {error}</div> : null}
       <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-4">
         <Section title="连接器">
-          {connectors.length === 0 ? (
-            <Empty text="未配置连接器（经 env 启用笔记/日历/邮件/MCP 后显示）。" />
-          ) : (
-            connectors.map((c) => (
-              <div key={c.id} className="border-l border-linedark pl-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-ink">{c.displayName}</span>
-                  <Badge text={c.id} />
-                  <Badge
-                    text={c.ok ? "正常" : "异常"}
-                    tone={c.ok ? STATUS_BADGE.completed : STATUS_BADGE.failed}
-                  />
-                  <span className="text-muted">{c.toolCount} 个工具</span>
+          <div className="border-l border-linedark pl-2 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-ink">腾讯文档</span>
+              <Badge text="tencent-docs" />
+              <Badge
+                text={
+                  connectors.some((c) => c.id === "tencent-docs" && c.ok)
+                    ? "已接入"
+                    : "外开可用"
+                }
+                tone={
+                  connectors.some((c) => c.id === "tencent-docs" && c.ok)
+                    ? STATUS_BADGE.completed
+                    : "bg-inset text-muted"
+                }
+              />
+              <button
+                type="button"
+                data-testid="system-open-tencent-docs"
+                disabled={busy}
+                onClick={() => {
+                  void window.openintj?.openExternal?.({ url: "https://docs.qq.com" }).then((res) => {
+                    if (res && !res.ok) setError(res.error ?? "无法打开腾讯文档");
+                    else setNotice("已请求系统打开 docs.qq.com");
+                  });
+                }}
+                className="rounded bg-inset px-2 py-0.5 text-ink hover:bg-rail disabled:opacity-50"
+              >
+                外开 Web / 客户端
+              </button>
+            </div>
+            <div className="text-muted">
+              Alpha：无 OAuth 时连接器 fail-closed；仍可用浏览器或腾讯文档客户端打开内容。
+            </div>
+          </div>
+          {connectors.filter((c) => c.id !== "tencent-docs").length === 0 &&
+          !connectors.some((c) => c.id === "tencent-docs") ? null : (
+            connectors
+              .filter((c) => c.id !== "tencent-docs")
+              .map((c) => (
+                <div key={c.id} className="border-l border-linedark pl-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-ink">{c.displayName}</span>
+                    <Badge text={c.id} />
+                    <Badge
+                      text={c.ok ? "正常" : "异常"}
+                      tone={c.ok ? STATUS_BADGE.completed : STATUS_BADGE.failed}
+                    />
+                    <span className="text-muted">{c.toolCount} 个工具</span>
+                  </div>
+                  {c.detail ? <div className="text-muted mt-0.5 break-words">{c.detail}</div> : null}
                 </div>
-                {c.detail ? <div className="text-muted mt-0.5 break-words">{c.detail}</div> : null}
-              </div>
-            ))
+              ))
           )}
+          {connectors.length === 0 ? (
+            <Empty text="其它连接器未配置（笔记/日历/邮件/MCP 经 env 启用后显示）。" />
+          ) : null}
         </Section>
 
         <Section title="任务检查点">

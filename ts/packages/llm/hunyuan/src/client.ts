@@ -169,6 +169,18 @@ export class HunyuanClient implements LlmClient {
       ...(opts.pollIntervalMs ? { pollIntervalMs: opts.pollIntervalMs } : {}),
       ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
       ...(opts.size ? { aspectRatio: opts.size } : {}),
+      ...(opts.onProgress
+        ? {
+            onProgress: (event) =>
+              opts.onProgress?.({
+                kind: "video",
+                stage: event.stage,
+                ...(event.status ? { status: event.status } : {}),
+                ...(event.jobId ? { jobId: event.jobId } : {}),
+                elapsedMs: event.elapsedMs,
+              }),
+          }
+        : {}),
       ...(process.env["HUNYUAN_VIDEO_MODEL"]?.trim()
         ? { model: process.env["HUNYUAN_VIDEO_MODEL"].trim() }
         : {}),
@@ -188,6 +200,18 @@ export class HunyuanClient implements LlmClient {
       ...(opts.signal ? { signal: opts.signal } : {}),
       ...(opts.pollIntervalMs ? { pollIntervalMs: opts.pollIntervalMs } : {}),
       ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
+      ...(opts.onProgress
+        ? {
+            onProgress: (event) =>
+              opts.onProgress?.({
+                kind: "mesh",
+                stage: event.stage,
+                ...(event.status ? { status: event.status } : {}),
+                ...(event.jobId ? { jobId: event.jobId } : {}),
+                elapsedMs: event.elapsedMs,
+              }),
+          }
+        : {}),
       ...(process.env["HUNYUAN_3D_MODEL"]?.trim()
         ? { model: process.env["HUNYUAN_3D_MODEL"].trim() }
         : {}),

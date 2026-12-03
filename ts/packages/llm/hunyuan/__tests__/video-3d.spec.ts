@@ -39,6 +39,7 @@ describe("P3-6 Hunyuan video / 3D", () => {
       return { ok: false, status: 404, text: async () => "no" };
     }) as unknown as typeof fetch;
 
+    const stages: string[] = [];
     const result = await generateHunyuanVideo({
       apiKey: "k",
       baseUrl: "https://tokenhub.tencentmaas.com/v1",
@@ -46,11 +47,16 @@ describe("P3-6 Hunyuan video / 3D", () => {
       pollIntervalMs: 1,
       timeoutMs: 5_000,
       fetchImpl,
+      onProgress: (event) => {
+        stages.push(event.stage);
+      },
     });
     expect(result.jobId).toBe("t-video-1");
     expect(result.url).toContain("out.mp4");
     expect(result.mimeType).toBe("video/mp4");
     expect(result.bytes?.byteLength).toBeGreaterThan(0);
+    expect(stages).toContain("submitted");
+    expect(stages).toContain("done");
   });
 
   it("generateHunyuanVideo fails closed on 402 quota", async () => {

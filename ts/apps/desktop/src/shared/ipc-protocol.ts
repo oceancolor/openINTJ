@@ -1137,6 +1137,12 @@ export const AppConfigSchema = z.object({
   /** RFC-007 bounded DAG orchestration for planning/analysis. */
   enableTaskPool: z.boolean().optional(),
   autoUpdate: z.boolean().optional(),
+  /** Alpha：对话意图短路生视频（默认开；关则跳过并说明）。 */
+  enableVideoGeneration: z.boolean().optional(),
+  /** Alpha：对话意图短路生 3D（默认开；关则跳过并说明）。 */
+  enable3DGeneration: z.boolean().optional(),
+  /** TokenHub hy-video 画幅（aspect_ratio）。 */
+  videoAspectRatio: z.enum(["16:9", "9:16", "1:1"]).optional(),
   /** 联网搜索 provider（Tavily / Brave）；API Key 走 CredentialStore id=`web-search`。 */
   searchProvider: z.enum(["tavily", "brave"]).optional(),
   /**
@@ -1174,11 +1180,25 @@ export const AGENT_RUNTIME_CONFIG_KEYS = [
   "enableSkillLearning",
   "enableClassifier",
   "enableTaskPool",
+  "enableVideoGeneration",
+  "enable3DGeneration",
+  "videoAspectRatio",
   "searchProvider",
 ] as const satisfies ReadonlyArray<keyof AppConfig>;
 
 export const isAgentRuntimeConfigPatch = (patch: AppConfigPatch): boolean =>
   AGENT_RUNTIME_CONFIG_KEYS.some((key) => patch[key] !== undefined);
+
+/** Alpha：外开浏览器 / 文档客户端（仅 http(s)）。 */
+export const ShellOpenExternalRequestSchema = z.object({
+  url: z.string().min(1),
+});
+export type ShellOpenExternalRequest = z.infer<typeof ShellOpenExternalRequestSchema>;
+export const ShellOpenExternalResponseSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().optional(),
+});
+export type ShellOpenExternalResponse = z.infer<typeof ShellOpenExternalResponseSchema>;
 
 /** Phase 3.3 ??approve/reject ???????? shape??*/
 export const DormantDecisionErrorSchema = z.object({
@@ -1247,6 +1267,8 @@ export const IPC = {
   MODEL_CREDENTIAL_DELETE: "openintj:model.credential.delete",
   MODEL_TEST: "openintj:model.test",
   APP_RESTART: "openintj:app.restart",
+  /** 外开 https URL（腾讯文档等）；拒绝非 http(s)。 */
+  SHELL_OPEN_EXTERNAL: "openintj:shell.openExternal",
   WINDOW_CHROME: "openintj:window.chrome",
   WORKBENCH_BOOTSTRAP: "openintj:workbench.bootstrap",
   WORKBENCH_WORKSPACE_CREATE: "openintj:workbench.workspace.create",

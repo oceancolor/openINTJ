@@ -60,6 +60,13 @@ export const generateHunyuanVideo = async (opts: {
   timeoutMs?: number;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+  onProgress?: (event: {
+    kind: "video";
+    stage: "submitted" | "polling" | "downloading" | "done";
+    status?: string;
+    jobId?: string;
+    elapsedMs: number;
+  }) => void;
 }): Promise<MediaGenerationResult> => {
   const prompt = opts.prompt.trim();
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
@@ -133,6 +140,13 @@ export const generateHunyuanVideo = async (opts: {
   }
 
   const taskId = submitBody.task_id;
+  opts.onProgress?.({
+    kind: "video",
+    stage: "submitted",
+    status: submitBody.status ?? "submitted",
+    jobId: taskId,
+    elapsedMs: Date.now() - started,
+  });
   for (;;) {
     if (opts.signal?.aborted) {
       throw new AgentError({
@@ -176,6 +190,13 @@ export const generateHunyuanVideo = async (opts: {
     }
 
     const status = task.status ?? "";
+    opts.onProgress?.({
+      kind: "video",
+      stage: status === "succeeded" ? "downloading" : "polling",
+      status: status || "polling",
+      jobId: taskId,
+      elapsedMs: Date.now() - started,
+    });
     if (status === "succeeded") {
       const url = task.videos?.find((v) => v.url?.trim())?.url?.trim();
       if (!url) {
@@ -192,11 +213,25 @@ export const generateHunyuanVideo = async (opts: {
         });
         if (mediaRes.ok) {
           const bytes = new Uint8Array(await mediaRes.arrayBuffer());
+          opts.onProgress?.({
+            kind: "video",
+            stage: "done",
+            status: "succeeded",
+            jobId: taskId,
+            elapsedMs: Date.now() - started,
+          });
           return { mimeType: "video/mp4", url, bytes, jobId: taskId };
         }
       } catch {
         // URL-only is still a valid MediaGenerationResult.
       }
+      opts.onProgress?.({
+        kind: "video",
+        stage: "done",
+        status: "succeeded",
+        jobId: taskId,
+        elapsedMs: Date.now() - started,
+      });
       return { mimeType: "video/mp4", url, jobId: taskId };
     }
     if (status === "failed") {

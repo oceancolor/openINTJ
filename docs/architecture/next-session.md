@@ -12,7 +12,12 @@
 - **P3-6 ✅**（§12.21）：RFC-025；`hy-video-v1.5` + `hy-3d-3.1` 真网均 ✅（控制台后付费已开）。
 - **P3-7 ✅**（§12.22）：RFC-026；`OPENINTJ_DYNAMIC_PLAN=1` 有界 LLM DAG → TaskPool。
 - **P3-8 ⏸**（§12.23）：新 profile（含 `--real`）；仅合成 N=100k 越界 → **不做 Rust**；报告见 `p3-8-hybrid-profile-2026-11-30.json`。
-- **复盘（2026-11-30）**：工程 P0–P3 已收口；距完整发布差 **CI 绿 + 黄金路径联调 + 产品切口锁定**。建议档位 **Alpha 个人桌面**。联调剧本 I1–I8 见 canvas `ship-readiness-retro`。
+- **复盘（2026-11-30）**：工程 P0–P3 已收口；I1–I8 联调 + **main CI 全绿** ✅。联调剧本见 canvas `ship-readiness-retro`。
+- **发布切口已锁定（2026-11-30 用户确认）—— Alpha · 个人桌面**：
+  - **承诺**：Win 安装包 + hy4 对话 + 工作区 + 办公/生图 + **腾讯文档接入**（现阶段可用文档客户端 / docs.qq.com Web 打开内容；**不要求**应用内 Live 预览 UX）+ **记忆可感**（积累、检索、必要治理）+ **视频/3D 设置与进度 UX**。
+  - **明确不做**：公网 daemon、云端多端同步（不在计划中）。
+  - **Alpha 必补**：安装包冒烟（tag→打包装→本机装→主路径）。
+  - **可延后**：腾讯文档应用内 Live 预览/OAuth 产品化回调 UI；代码签名/自动更新证明。
 - **I1 Desktop（2026-11-30）**：`pnpm --filter @openintj/desktop dev` ✅；hy4 live ✅；对话写 `E:\forINTJwork\i1-smoke.md`（内容 `I1 desktop smoke ok`）✅；工作区树出现该文件 ✅。Electron `WDA_EXCLUDEFROMCAPTURE` 导致截图像素点选不稳（预览点选半自动）。
 - **CI 续修（9e69ae6）**：parity ✅；Desktop E2E build 顺序 ✅。续修中：xvfb PATH、`hasSearchCredential` 断言、Windows `F:\workspace` → tmp。
 - **I2 办公产物（2026-11-30）**：`create_docx`/`create_pptx` → `E:\forINTJwork\i2-smoke.docx/.pptx`，魔数 `50 4B 03 04` + `[Content_Types].xml`；本机 Word/PowerPoint 已打开。
@@ -35,7 +40,23 @@
   - 契约单测 `tencent-docs-live.spec.ts` 9/9 ✅（mock OpenAPI/OAuth）。
   - **liveGate=`blocked_pending_credentials`**（需 `OPENINTJ_TENCENT_DOCS_{TOKEN,CLIENT_ID,OPEN_ID}` 或凭据环 / `OPENINTJ_MCP_SERVERS`）。
   - 证据：`E:\forINTJwork\i8-strict\i8-strict-report.json`；脚本 `ts/apps/cli/scripts/i8-strict-connectors.mjs`。
-- **下一优先**：提交联调期间未入库改动（CI/E2E/严标脚本）；或 CI 全绿 / 产品切口锁定。
+- **Alpha ① 安装包冒烟（2026-11-30）✅**：
+  - 产物：`ts/apps/desktop/release/OpenINTJ-0.4.0-x64.exe`（~100MB，未签名）
+  - 静默安装 → `E:\forINTJwork\alpha-pkg-smoke\install\OpenINTJ.exe`
+  - Playwright 启安装包：`title=OpenINTJ v0.4.0` + workbench + 发送 mock 对话 ✅
+  - 证据：`E:\forINTJwork\alpha-pkg-smoke\pkg-smoke-report.json` + `evidence/`；脚本 `desktop/scripts/alpha-pkg-smoke.mjs`
+- **Alpha ② 记忆可感（2026-11-30）✅**：
+  - MemoryPanel：正式记忆/待审计数、刷新+自动检索、8s 轮询、`active`/`onPendingChange`
+  - App：记忆 tab 待审角标、StatusBar「待审 N」、对话 finally 刷新候选与 status、5s 轮询 shadow_only
+- **Alpha ③ 视频/3D 设置与进度 UX（2026-11-30）✅**：
+  - Settings：生视频/生3D 开关（默认开）+ 视频画幅 16:9/9:16/1:1
+  - `MediaProgressEvent` + Hunyuan poll `onProgress` → Desktop `ASSISTANT_DELTA` 气泡进度
+  - 关闭开关时 fail-closed 文案跳过（不造假文件）
+- **Alpha ④ 腾讯文档外开（2026-11-30）✅**：
+  - IPC `shell.openExternal`（仅 http/https）+ Settings / 系统页「外开 docs.qq.com」
+  - Markdown 链接与 `setWindowOpenHandler` 走系统浏览器/文档客户端
+  - Live OAuth 仍按 I8 fail-closed（无凭证）；不要求应用内预览
+- **下一优先**：可选打包回归冒烟；代码签名/自动更新证明仍可延后。
 - **P2 最小收口已完成**（§12.15–12.16）。权威排期仍以 §9.6 为准。
 
 ---

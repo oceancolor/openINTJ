@@ -66,9 +66,12 @@ const STATUS_LABEL: Record<string, string> = {
  * - 顶部 F14 状态面：canonical/索引/epoch 一次读清（memoryStatus）
  * - 中部影子候选审核：仅 shadow_only 可操作；通过由主进程 host 执行
  *   mutation 生效，驳回记 dismissed；其余状态只读展示原因
- * - 下部保留原语义检索（memoryQuery）
+ * - 下部保留原语义检索（memoryQuery）；打开面板时自动拉最近片段（可感积累）
  */
-export const MemoryPanel: React.FC = () => {
+export const MemoryPanel: React.FC<{ active?: boolean; onPendingChange?: (n: number) => void }> = ({
+  active = true,
+  onPendingChange,
+}) => {
   const [query, setQuery] = React.useState("");
   const [hits, setHits] = React.useState<MemoryHit[] | undefined>();
   const [loading, setLoading] = React.useState(false);
@@ -85,15 +88,39 @@ export const MemoryPanel: React.FC = () => {
     try {
       const [s, c] = await Promise.all([api.memoryStatus(), api.memoryCandidates()]);
       setStatus(s as MemoryStatusView);
-      setCandidates(c as CandidateView[]);
+      const list = c as CandidateView[];
+      setCandidates(list);
+      onPendingChange?.(list.filter((item) => item.status === "shadow_only").length);
     } catch (e) {
       setReviewError((e as Error).message);
+    }
+  }, [onPendingChange]);
+
+  const search = React.useCallback(async (q: string): Promise<void> => {
+    const api = window.openintj;
+    if (!api?.memoryQuery) return;
+    setLoading(true);
+    setError(undefined);
+    try {
+      const res = await api.memoryQuery(q.trim() ? { query: q.trim(), topK: 10 } : { topK: 20 });
+      setHits(res as MemoryHit[]);
+    } catch (e) {
+      setError((e as Error).message);
+      setHits([]);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
+    if (!active) return;
     void refreshReview();
-  }, [refreshReview]);
+    void search("");
+    const id = window.setInterval(() => {
+      void refreshReview();
+    }, 8_000);
+    return () => window.clearInterval(id);
+  }, [active, refreshReview, search]);
 
   const decide = React.useCallback(
     async (candidateId: string, decision: "approve" | "reject"): Promise<void> => {
@@ -117,34 +144,21 @@ export const MemoryPanel: React.FC = () => {
     [refreshReview],
   );
 
-  const search = React.useCallback(async (q: string): Promise<void> => {
-    const api = window.openintj;
-    if (!api?.memoryQuery) return;
-    setLoading(true);
-    setError(undefined);
-    try {
-      const res = await api.memoryQuery(q.trim() ? { query: q.trim(), topK: 10 } : { topK: 20 });
-      setHits(res as MemoryHit[]);
-    } catch (e) {
-      setError((e as Error).message);
-      setHits([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   const pending = candidates.filter((c) => c.status === "shadow_only");
   const decided = candidates.filter((c) => c.status !== "shadow_only");
 
   return (
-    <div className="flex flex-col h-full min-h-0 text-xs">
-      <div className="shrink-0 p-2 border-b border-line space-y-2">
+    <div className="flex h-full min-h-0 flex-col text-xs" data-testid="memory-panel">
+      <div className="shrink-0 space-y-2 border-b border-line p-2">
         <div className="flex items-center gap-2">
           <span className="font-medium text-ink">记忆状态</span>
           <button
             type="button"
-            onClick={() => void refreshReview()}
-            className="px-2 py-0.5 rounded border border-linedark text-muted hover:text-ink"
+            onClick={() => {
+              void refreshReview();
+              void search(query);
+            }}
+            className="rounded border border-linedark px-2 py-0.5 text-muted hover:text-ink"
           >
             刷新
           </button>
@@ -155,18 +169,26 @@ export const MemoryPanel: React.FC = () => {
           ) : null}
         </div>
         {status ? (
-          <div className="text-muted leading-relaxed">
-            有效 {status.activeCount} · 已遗忘 {status.tombstonedCount} · 隔离{" "}
-            {status.quarantinedCount} · 已取代 {status.supersededCount} · 抑制{" "}
-            {status.suppressedCount} · epoch {status.memoryEpoch} · 索引待投影{" "}
-            {status.index.pending}/失败 {status.index.failed}（第 {status.index.generation} 代）
+          <div className="leading-relaxed text-ink">
+            正式记忆 <span className="font-semibold">{status.activeCount}</span> 条 · 待审{" "}
+            <span className={pending.length > 0 ? "font-semibold text-amberdeep" : "font-semibold"}>
+              {pending.length}
+            </span>{" "}
+            · epoch {status.memoryEpoch}
           </div>
         ) : (
           <div className="text-muted">状态加载中…</div>
         )}
+        {status ? (
+          <div className="leading-relaxed text-muted">
+            已遗忘 {status.tombstonedCount} · 隔离 {status.quarantinedCount} · 已取代{" "}
+            {status.supersededCount} · 抑制 {status.suppressedCount} · 索引待投影{" "}
+            {status.index.pending}/失败 {status.index.failed}（第 {status.index.generation} 代）
+          </div>
+        ) : null}
         {status?.writerStats && status.writerStats.length > 0
           ? status.writerStats.map((w) => (
-              <div key={w.policyVersion} className="text-muted leading-relaxed">
+              <div key={w.policyVersion} className="leading-relaxed text-muted">
                 影子 writer[{w.policyVersion}]：已处理 {w.processedTurns} 轮 · 空转 {w.emptyTurns} ·
                 死信 {w.deadLetters} · 提名 {w.candidatesNominated} 条（自{" "}
                 {new Date(w.startedAt).toLocaleDateString()}）
@@ -176,8 +198,10 @@ export const MemoryPanel: React.FC = () => {
         {reviewError ? <div className="text-signal">[审核错误] {reviewError}</div> : null}
       </div>
 
-      <div className="shrink-0 max-h-64 overflow-y-auto p-2 border-b border-line space-y-2">
-        <div className="text-muted">待审候选（{pending.length}）——通过后才由系统写入正式记忆</div>
+      <div className="max-h-64 shrink-0 space-y-2 overflow-y-auto border-b border-line p-2">
+        <div className="text-muted">
+          待审候选（{pending.length}）——通过后写入正式记忆；可在此治理积累
+        </div>
         {pending.length === 0 ? (
           <div className="text-muted">
             暂无待审候选。对话中说「记住：…」或「我偏好…」会产生影子候选。

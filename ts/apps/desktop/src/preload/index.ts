@@ -46,6 +46,8 @@ import {
   type ScheduleAddRequest,
   type ScheduleUpdateRequest,
   type ScheduledJobView,
+  type ShellOpenExternalRequest,
+  type ShellOpenExternalResponse,
   type SkillActiveResponse,
   type SkillCatalogResponse,
   type SkillDecisionResponse,
@@ -426,6 +428,10 @@ const api = {
   /** Gracefully close stores and relaunch the desktop process. */
   restartApp(): Promise<{ ok: boolean; reason?: string }> {
     return ipcRenderer.invoke(IPC.APP_RESTART);
+  },
+  /** 外开 http(s) URL（腾讯文档 Web / 客户端协议由系统处理）。 */
+  openExternal(req: ShellOpenExternalRequest): Promise<ShellOpenExternalResponse> {
+    return ipcRenderer.invoke(IPC.SHELL_OPEN_EXTERNAL, req);
   },
   windowChrome(action: WindowChromeAction): Promise<{ ok: boolean }> {
     return ipcRenderer.invoke(IPC.WINDOW_CHROME, action);

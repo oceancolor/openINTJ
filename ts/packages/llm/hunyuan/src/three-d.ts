@@ -86,6 +86,13 @@ export const generateHunyuan3D = async (opts: {
   timeoutMs?: number;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+  onProgress?: (event: {
+    kind: "mesh";
+    stage: "submitted" | "polling" | "downloading" | "done";
+    status?: string;
+    jobId?: string;
+    elapsedMs: number;
+  }) => void;
 }): Promise<MediaGenerationResult> => {
   const prompt = opts.prompt.trim();
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
@@ -151,6 +158,13 @@ export const generateHunyuan3D = async (opts: {
   }
 
   const jobId = submitBody.id;
+  opts.onProgress?.({
+    kind: "mesh",
+    stage: "submitted",
+    status: "submitted",
+    jobId,
+    elapsedMs: Date.now() - started,
+  });
   for (;;) {
     if (opts.signal?.aborted) {
       throw new AgentError({
@@ -195,6 +209,13 @@ export const generateHunyuan3D = async (opts: {
     }
 
     const status = task.status ?? "";
+    opts.onProgress?.({
+      kind: "mesh",
+      stage: status === "completed" ? "downloading" : "polling",
+      status: status || "polling",
+      jobId,
+      elapsedMs: Date.now() - started,
+    });
     if (status === "completed") {
       const url = pickAssetUrl(task.data?.[0]);
       if (!url) {
@@ -212,11 +233,25 @@ export const generateHunyuan3D = async (opts: {
         });
         if (mediaRes.ok) {
           const bytes = new Uint8Array(await mediaRes.arrayBuffer());
+          opts.onProgress?.({
+            kind: "mesh",
+            stage: "done",
+            status: "completed",
+            jobId,
+            elapsedMs: Date.now() - started,
+          });
           return { mimeType, url, bytes, jobId };
         }
       } catch {
         /* URL-only ok */
       }
+      opts.onProgress?.({
+        kind: "mesh",
+        stage: "done",
+        status: "completed",
+        jobId,
+        elapsedMs: Date.now() - started,
+      });
       return { mimeType, url, jobId };
     }
     if (status === "failed") {

@@ -4,7 +4,10 @@ import type { StatusResponse } from "../../shared/ipc-protocol.js";
 /** Re-export 给 App.tsx 与上游消费方使用。 */
 export type StatusSnapshot = StatusResponse;
 
-export const StatusBar: React.FC<{ status: StatusSnapshot | undefined }> = ({ status }) => {
+export const StatusBar: React.FC<{
+  status: StatusSnapshot | undefined;
+  memoryPending?: number;
+}> = ({ status, memoryPending = 0 }) => {
   if (!status) {
     return (
       <div className="shrink-0 px-4 py-1 text-xs text-muted border-t border-line">
@@ -32,7 +35,10 @@ export const StatusBar: React.FC<{ status: StatusSnapshot | undefined }> = ({ st
         {runtimeEmbed.mode}
         {runtimeEmbed.fallbackFrom ? ` ← ${runtimeEmbed.fallbackFrom}` : ""}
       </span>
-      <span>记忆: {status.memory.total}</span>
+      <span className={memoryPending > 0 ? "text-ambertext" : undefined}>
+        记忆: {status.memory.total}
+        {memoryPending > 0 ? ` · 待审 ${memoryPending}` : ""}
+      </span>
       <span>
         审计: {status.governance.audit.totalEvents} 条
         {status.governance.audit.blockedCount > 0

@@ -169,14 +169,25 @@ export interface MediaGenerationResult {
   jobId?: string;
 }
 
+/** Progress tick for long-running video / 3D jobs (poll status). */
+export interface MediaProgressEvent {
+  kind: "video" | "mesh";
+  stage: "submitted" | "polling" | "downloading" | "done";
+  status?: string;
+  jobId?: string;
+  elapsedMs: number;
+}
+
 export interface MediaGenerationOptions {
   signal?: AbortSignal;
-  /** Provider-specific size / duration hints. */
+  /** Provider-specific size / duration / aspect hints (e.g. video `16:9`). */
   size?: string;
   /** Poll interval for async jobs (ms). */
   pollIntervalMs?: number;
   /** Max wait for async jobs (ms). */
   timeoutMs?: number;
+  /** Optional progress callback for Desktop / CLI UX. */
+  onProgress?: (event: MediaProgressEvent) => void;
 }
 
 export interface LlmClient {

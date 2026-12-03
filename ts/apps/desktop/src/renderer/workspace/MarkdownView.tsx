@@ -29,6 +29,11 @@ const renderInline = (nodes: readonly MdInline[], keyPrefix: string): React.Reac
             target="_blank"
             rel="noreferrer"
             className="text-moss underline hover:text-mossdeep"
+            onClick={(event) => {
+              if (!/^https?:\/\//i.test(node.href)) return;
+              event.preventDefault();
+              void window.openintj?.openExternal?.({ url: node.href });
+            }}
           >
             {renderInline(node.children, key)}
           </a>

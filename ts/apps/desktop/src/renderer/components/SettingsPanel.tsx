@@ -56,9 +56,21 @@ const TOGGLES: ToggleRow[] = [
     label: "任务池编排",
     hint: "RFC-007 planning/analysis 有界 DAG；会自动启用必需的前端分类器",
   },
+  {
+    key: "enableVideoGeneration",
+    label: "生视频",
+    hint: "对话意图短路 → TokenHub hy-video；关闭后明确跳过",
+  },
+  {
+    key: "enable3DGeneration",
+    label: "生 3D",
+    hint: "对话意图短路 → TokenHub hy-3d；关闭后明确跳过",
+  },
   { key: "enableCommands", label: "允许执行命令", hint: "execute_command 沙箱（高危）" },
   { key: "autoUpdate", label: "自动更新", hint: "打包后检查并下载新版本" },
 ];
+
+const VIDEO_ASPECT = ["16:9", "9:16", "1:1"] as const;
 
 export const SettingsPanel: React.FC = () => {
   const [config, setConfig] = React.useState<AppConfig | undefined>();
@@ -546,6 +558,66 @@ export const SettingsPanel: React.FC = () => {
           </select>
         </label>
 
+        <div className="space-y-2 rounded border border-line p-2" data-testid="tencent-docs-settings">
+          <div className="font-medium text-muted">腾讯文档</div>
+          <div className="text-[11px] text-muted">
+            Alpha 以外开 Web / 文档客户端为准（不要求应用内 Live 预览）。有 OAuth
+            凭证时工具可 list/get；无凭证时连接器 fail-closed。
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            data-testid="open-tencent-docs"
+            onClick={() => {
+              void (async () => {
+                const api = window.openintj;
+                if (!api?.openExternal) return;
+                setBusy(true);
+                setError(undefined);
+                try {
+                  const res = await api.openExternal({ url: "https://docs.qq.com" });
+                  if (!res.ok) setError(res.error ?? "无法打开腾讯文档");
+                  else setSaved(true);
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              })();
+            }}
+            className="rounded-lg border border-linedark bg-white px-2.5 py-1.5 font-medium text-ink hover:bg-inset disabled:opacity-50"
+          >
+            在浏览器 / 文档客户端打开
+          </button>
+        </div>
+
+        <div className="space-y-2 rounded border border-line p-2" data-testid="media-settings">
+          <div className="font-medium text-muted">视频 / 3D</div>
+          <div className="text-[11px] text-muted">
+            生成耗时可能数分钟；对话气泡会显示轮询进度（submitted → polling → done）。需
+            TokenHub 后付费开通 hy-video / hy-3d。
+          </div>
+          <label className="flex items-center gap-2">
+            <span className="w-24 text-muted">视频画幅</span>
+            <select
+              value={cfg.videoAspectRatio ?? "16:9"}
+              disabled={busy}
+              onChange={(e) =>
+                void patch({
+                  videoAspectRatio: e.target.value as NonNullable<AppConfig["videoAspectRatio"]>,
+                })
+              }
+              className="rounded bg-inset px-1 py-0.5 text-ink"
+            >
+              {VIDEO_ASPECT.map((ratio) => (
+                <option key={ratio} value={ratio}>
+                  {ratio}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         <div className="space-y-2 rounded border border-line p-2">
           <div className="text-muted font-medium">联网搜索</div>
           <div className="text-muted text-[11px]">
@@ -653,11 +725,15 @@ export const SettingsPanel: React.FC = () => {
               checked={
                 t.key === "enableProductBehavior"
                   ? cfg.enableProductBehavior !== false
-                  : t.key === "enableClassifier" && cfg.enableTaskPool === true
-                    ? true
-                    : t.key === "enableSkills" && cfg.enableSkillLearning === true
-                      ? true
-                      : cfg[t.key] === true
+                  : t.key === "enableVideoGeneration"
+                    ? cfg.enableVideoGeneration !== false
+                    : t.key === "enable3DGeneration"
+                      ? cfg.enable3DGeneration !== false
+                      : t.key === "enableClassifier" && cfg.enableTaskPool === true
+                        ? true
+                        : t.key === "enableSkills" && cfg.enableSkillLearning === true
+                          ? true
+                          : cfg[t.key] === true
               }
               disabled={
                 busy ||

@@ -13,7 +13,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { probeOllama } from "@openintj/model-runtime";
 import { loadOpenintjEnv, summarizeLlmEnv } from "@openintj/shared";
-import { BrowserWindow, Menu, app, dialog, nativeTheme, safeStorage, session } from "electron";
+import {
+  BrowserWindow,
+  Menu,
+  app,
+  dialog,
+  nativeTheme,
+  safeStorage,
+  session,
+  shell,
+} from "electron";
 import { CHROME_BG, CHROME_PANEL, CHROME_SYMBOL } from "../shared/chrome.js";
 import {
   type AppConfig,
@@ -276,6 +285,13 @@ const assembleFromSavedConfig = async (
     ...(savedConfig.enableTaskPool !== undefined
       ? { enableTaskPool: savedConfig.enableTaskPool }
       : {}),
+    ...(savedConfig.enableVideoGeneration !== undefined
+      ? { enableVideoGeneration: savedConfig.enableVideoGeneration }
+      : {}),
+    ...(savedConfig.enable3DGeneration !== undefined
+      ? { enable3DGeneration: savedConfig.enable3DGeneration }
+      : {}),
+    ...(savedConfig.videoAspectRatio ? { videoAspectRatio: savedConfig.videoAspectRatio } : {}),
     // RFC-013: desktop is the host that can actually ask a human — write/execute
     // tool calls require approval (or a capability grant) unless opted out.
     ...(process.env["OPENINTJ_APPROVAL"] === "0"
@@ -377,6 +393,13 @@ const createWindow = (): BrowserWindow => {
   });
 
   win.once("ready-to-show", () => win.show());
+  // 聊天/预览里的 http(s) 链接走系统浏览器（腾讯文档等），不在 Electron 内嵌导航。
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
   win.webContents.on(
     "did-fail-load",
     (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {

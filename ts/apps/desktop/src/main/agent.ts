@@ -311,6 +311,12 @@ export interface DesktopAgentOpts {
   enableOtel?: boolean | AttachOtelOpts;
   /** RFC-007：opt-in TaskPool（env OPENINTJ_TASK_POOL=1）。 */
   enableTaskPool?: boolean;
+  /** Alpha：生视频意图短路（默认开）。 */
+  enableVideoGeneration?: boolean;
+  /** Alpha：生 3D 意图短路（默认开）。 */
+  enable3DGeneration?: boolean;
+  /** TokenHub hy-video 画幅。 */
+  videoAspectRatio?: "16:9" | "9:16" | "1:1";
   /**
    * 遗留 TaskPool run 的启动恢复策略。默认 cancel（避免重复外部副作用）；
    * 仅显式 resume / OPENINTJ_TASK_POOL_RECOVERY=resume 时重跑未完成节点。
@@ -989,6 +995,9 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
     productBehaviorEnabled ? opts.inputStructuring : "off",
   );
   const taskPoolEnabled = resolveTaskPoolEnabled(opts.enableTaskPool);
+  const videoGenerationEnabled = opts.enableVideoGeneration !== false;
+  const meshGenerationEnabled = opts.enable3DGeneration !== false;
+  const videoAspectRatio = opts.videoAspectRatio ?? "16:9";
   const classifierConfigured = opts.enableClassifier ?? process.env["OPENINTJ_CLASSIFIER"] === "1";
   const enableClassifier = taskPoolEnabled || classifierConfigured;
   const taskStore =
@@ -1420,15 +1429,70 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
         return result;
       }
       if (requestsVideoGeneration(query)) {
+        const mediaTraceId = randomUUID();
+        const emitMediaProgress = async (
+          kind: "video" | "mesh",
+          stage: string,
+          status?: string,
+          elapsedMs?: number,
+          jobId?: string,
+        ): Promise<void> => {
+          const label = kind === "video" ? "生视频" : "生3D";
+          const elapsed =
+            typeof elapsedMs === "number" ? ` · ${Math.round(elapsedMs / 1000)}s` : "";
+          const job = jobId ? ` · job ${jobId}` : "";
+          const statusPart = status ? `（${status}）` : "";
+          await hooks.emit("event.ASSISTANT_DELTA", {
+            traceId: mediaTraceId,
+            turnId: runOpts.journal?.turnId ?? "ephemeral",
+            step: 0,
+            text: `${label}${statusPart}：${stage}${elapsed}${job}`,
+            channel: "answer",
+          });
+        };
+        if (!videoGenerationEnabled) {
+          const finalAnswer =
+            "生视频已在设置中关闭。可在「设置 → 视频 / 3D」重新开启后再试。";
+          return {
+            traceId: mediaTraceId,
+            status: "completed",
+            finalAnswer,
+            iterations: 0,
+            reactTotalSteps: 0,
+            totalTokensSpent: 0,
+            durationMs: 0,
+            trajectory: [
+              {
+                timestamp: Date.now() / 1000,
+                state: { type: "final", answer: finalAnswer },
+                durationMs: 0,
+              },
+            ],
+            taskType: TaskType.CODE_GENERATION,
+            shaderMode: getShaderForTask(TaskType.CODE_GENERATION),
+            metrics: { videoGenerationSkipped: 1, videoSkip_disabled: 1 },
+          };
+        }
+        await emitMediaProgress("video", "submitted", "starting");
         const video = await fulfillVideoGenerationTask({
           query,
           workspaceRoot: wsConfig.root,
           taskId: taskIdFromContextTags(runOpts.contextTags),
           llm: runOpts.llm ?? llm,
+          size: videoAspectRatio,
           ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+          onProgress: (event) => {
+            void emitMediaProgress(
+              "video",
+              event.stage,
+              event.status,
+              event.elapsedMs,
+              event.jobId,
+            );
+          },
         });
         const result: InputStructuredTaoResult = {
-          traceId: randomUUID(),
+          traceId: mediaTraceId,
           status: "completed",
           finalAnswer: video.finalAnswer,
           iterations: 0,
@@ -1453,15 +1517,69 @@ export const assembleDesktopAgent = async (opts: DesktopAgentOpts = {}): Promise
         return result;
       }
       if (requests3DGeneration(query)) {
+        const mediaTraceId = randomUUID();
+        const emitMediaProgress = async (
+          kind: "video" | "mesh",
+          stage: string,
+          status?: string,
+          elapsedMs?: number,
+          jobId?: string,
+        ): Promise<void> => {
+          const label = kind === "video" ? "生视频" : "生3D";
+          const elapsed =
+            typeof elapsedMs === "number" ? ` · ${Math.round(elapsedMs / 1000)}s` : "";
+          const job = jobId ? ` · job ${jobId}` : "";
+          const statusPart = status ? `（${status}）` : "";
+          await hooks.emit("event.ASSISTANT_DELTA", {
+            traceId: mediaTraceId,
+            turnId: runOpts.journal?.turnId ?? "ephemeral",
+            step: 0,
+            text: `${label}${statusPart}：${stage}${elapsed}${job}`,
+            channel: "answer",
+          });
+        };
+        if (!meshGenerationEnabled) {
+          const finalAnswer =
+            "生 3D 已在设置中关闭。可在「设置 → 视频 / 3D」重新开启后再试。";
+          return {
+            traceId: mediaTraceId,
+            status: "completed",
+            finalAnswer,
+            iterations: 0,
+            reactTotalSteps: 0,
+            totalTokensSpent: 0,
+            durationMs: 0,
+            trajectory: [
+              {
+                timestamp: Date.now() / 1000,
+                state: { type: "final", answer: finalAnswer },
+                durationMs: 0,
+              },
+            ],
+            taskType: TaskType.CODE_GENERATION,
+            shaderMode: getShaderForTask(TaskType.CODE_GENERATION),
+            metrics: { meshGenerationSkipped: 1, meshSkip_disabled: 1 },
+          };
+        }
+        await emitMediaProgress("mesh", "submitted", "starting");
         const mesh = await fulfill3DGenerationTask({
           query,
           workspaceRoot: wsConfig.root,
           taskId: taskIdFromContextTags(runOpts.contextTags),
           llm: runOpts.llm ?? llm,
           ...(runOpts.signal ? { signal: runOpts.signal } : {}),
+          onProgress: (event) => {
+            void emitMediaProgress(
+              "mesh",
+              event.stage,
+              event.status,
+              event.elapsedMs,
+              event.jobId,
+            );
+          },
         });
         const result: InputStructuredTaoResult = {
-          traceId: randomUUID(),
+          traceId: mediaTraceId,
           status: "completed",
           finalAnswer: mesh.finalAnswer,
           iterations: 0,

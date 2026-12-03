@@ -30,6 +30,7 @@ import {
   SEARCH_CREDENTIAL_ID,
   ScheduleAddRequestSchema,
   ScheduleUpdateRequestSchema,
+  ShellOpenExternalRequestSchema,
   SkillListRequestSchema,
   SkillProposalDecisionSchema,
   SyncBundleViewSchema,
@@ -271,6 +272,30 @@ export const registerIpcHandlers = (
     abortAllChats(new Error("app_restarting"));
     await deps.restart();
     return { ok: true };
+  });
+
+  /** Alpha：腾讯文档等外开；仅允许 http(s)，交给系统默认浏览器/文档客户端。 */
+  handle(IPC.SHELL_OPEN_EXTERNAL, async (_evt, raw: unknown) => {
+    const parsed = ShellOpenExternalRequestSchema.safeParse(raw);
+    if (!parsed.success) return { ok: false, error: "invalid_request" };
+    let url: URL;
+    try {
+      url = new URL(parsed.data.url.trim());
+    } catch {
+      return { ok: false, error: "invalid_url" };
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return { ok: false, error: "protocol_not_allowed" };
+    }
+    try {
+      await shell.openExternal(url.toString());
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
   });
 
   handle(IPC.WINDOW_CHROME, async (evt, raw: unknown) => {

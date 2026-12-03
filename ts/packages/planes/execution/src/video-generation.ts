@@ -1,6 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, extname } from "node:path";
-import { AgentError, ErrorCode, type LlmClient, type MediaGenerationResult } from "@openintj/core";
+import {
+  AgentError,
+  ErrorCode,
+  type LlmClient,
+  type MediaGenerationOptions,
+  type MediaGenerationResult,
+  type MediaProgressEvent,
+} from "@openintj/core";
 import { resolveInRoot } from "./workspace-tools.js";
 
 /** P2-6 生视频意图（保守：需明确视频关键词）。 */
@@ -156,6 +163,9 @@ export const fulfillVideoGenerationTask = async (opts: {
   taskId: string;
   llm: LlmClient;
   signal?: AbortSignal;
+  /** Video aspect ratio hint (TokenHub `aspect_ratio`, e.g. `16:9`). */
+  size?: string;
+  onProgress?: (event: MediaProgressEvent) => void;
 }): Promise<MediaTaskOutcome> => {
   if (typeof opts.llm.generateVideo !== "function") {
     return {
@@ -166,9 +176,12 @@ export const fulfillVideoGenerationTask = async (opts: {
     };
   }
   try {
-    const media = await opts.llm.generateVideo(opts.query, {
+    const mediaOpts: MediaGenerationOptions = {
       ...(opts.signal ? { signal: opts.signal } : {}),
-    });
+      ...(opts.size ? { size: opts.size } : {}),
+      ...(opts.onProgress ? { onProgress: opts.onProgress } : {}),
+    };
+    const media = await opts.llm.generateVideo(opts.query, mediaOpts);
     const ext = extensionForVideo(media.mimeType, media.url);
     if (media.bytes && media.bytes.byteLength > 0) {
       const path = `artifacts/${opts.taskId}/video.${ext}`;
@@ -225,6 +238,7 @@ export const fulfill3DGenerationTask = async (opts: {
   taskId: string;
   llm: LlmClient;
   signal?: AbortSignal;
+  onProgress?: (event: MediaProgressEvent) => void;
 }): Promise<MediaTaskOutcome> => {
   if (typeof opts.llm.generate3D !== "function") {
     return {
@@ -235,9 +249,11 @@ export const fulfill3DGenerationTask = async (opts: {
     };
   }
   try {
-    const media = await opts.llm.generate3D(opts.query, {
+    const mediaOpts: MediaGenerationOptions = {
       ...(opts.signal ? { signal: opts.signal } : {}),
-    });
+      ...(opts.onProgress ? { onProgress: opts.onProgress } : {}),
+    };
+    const media = await opts.llm.generate3D(opts.query, mediaOpts);
     const ext = extensionFor3D(media.mimeType, media.url);
     if (media.bytes && media.bytes.byteLength > 0) {
       const path = `artifacts/${opts.taskId}/model.${ext}`;

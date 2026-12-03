@@ -142,6 +142,7 @@ export const App = (): JSX.Element => {
   const [status, setStatus] = React.useState<StatusSnapshot | undefined>();
   const [pending, setPending] = React.useState(false);
   const [approvals, setApprovals] = React.useState<ApprovalRequestView[]>([]);
+  const [memoryPending, setMemoryPending] = React.useState(0);
   const [rightTab, setRightTab] = React.useState<RightTab>("tasks");
   /** 已从页签行关闭的会话 id（仅隐藏页签，会话仍在任务列表里可重开/删除）。 */
   const [closedTabIds, setClosedTabIds] = React.useState<string[]>([]);
@@ -436,6 +437,29 @@ export const App = (): JSX.Element => {
     };
   }, []);
 
+  /* 记忆待审角标：与审批同形轮询，右栏不在「记忆」页时也能感到积累。 */
+  React.useEffect(() => {
+    const api = window.openintj;
+    if (!api?.memoryCandidates) return;
+    let alive = true;
+    const refresh = async (): Promise<void> => {
+      try {
+        const list = (await api.memoryCandidates()) as Array<{ status?: string }>;
+        if (alive) {
+          setMemoryPending(list.filter((item) => item.status === "shadow_only").length);
+        }
+      } catch {
+        // memory host 未就绪时忽略
+      }
+    };
+    void refresh();
+    const id = window.setInterval(() => void refresh(), 5_000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, []);
+
   const decideApproval = (
     req: ApprovalRequestView,
     decision: "approved" | "denied",
@@ -715,6 +739,20 @@ export const App = (): JSX.Element => {
       });
     } finally {
       setPending(false);
+      // 对话可能触发影子 writer 提名：立刻刷新待审数与状态栏记忆总量。
+      void window.openintj
+        ?.memoryCandidates?.()
+        .then((list) => {
+          setMemoryPending(
+            (list as Array<{ status?: string }>).filter((item) => item.status === "shadow_only")
+              .length,
+          );
+        })
+        .catch(() => {});
+      void window.openintj
+        ?.status?.()
+        .then(setStatus)
+        .catch(() => {});
     }
   };
 
@@ -1392,6 +1430,11 @@ export const App = (): JSX.Element => {
                     {trajectory.length}
                   </span>
                 ) : null}
+                {id === "memory" && memoryPending > 0 ? (
+                  <span className="ml-1.5 rounded-full bg-ambertint px-1.5 py-0.5 text-[10px] text-amberdeep">
+                    {memoryPending}
+                  </span>
+                ) : null}
                 {id === "dormant" && dormantEnabled && dormantPending > 0 ? (
                   <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-ambertint text-amberdeep">
                     {dormantPending}
@@ -1438,7 +1481,7 @@ export const App = (): JSX.Element => {
                 running={pending}
               />
             ) : rightTab === "memory" ? (
-              <MemoryPanel />
+              <MemoryPanel active onPendingChange={setMemoryPending} />
             ) : rightTab === "profile" ? (
               <ProfilePanel />
             ) : rightTab === "identity" ? (
@@ -1457,7 +1500,7 @@ export const App = (): JSX.Element => {
           </div>
         </div>
       </div>
-      <StatusBar status={status} />
+      <StatusBar status={status} memoryPending={memoryPending} />
       {nameDialog ? (
         <NameDialog
           title={nameDialog.title}
