@@ -40,23 +40,15 @@
   - 契约单测 `tencent-docs-live.spec.ts` 9/9 ✅（mock OpenAPI/OAuth）。
   - **liveGate=`blocked_pending_credentials`**（需 `OPENINTJ_TENCENT_DOCS_{TOKEN,CLIENT_ID,OPEN_ID}` 或凭据环 / `OPENINTJ_MCP_SERVERS`）。
   - 证据：`E:\forINTJwork\i8-strict\i8-strict-report.json`；脚本 `ts/apps/cli/scripts/i8-strict-connectors.mjs`。
-- **Alpha ① 安装包冒烟（2026-11-30）✅**：
-  - 产物：`ts/apps/desktop/release/OpenINTJ-0.4.0-x64.exe`（~100MB，未签名）
-  - 静默安装 → `E:\forINTJwork\alpha-pkg-smoke\install\OpenINTJ.exe`
-  - Playwright 启安装包：`title=OpenINTJ v0.4.0` + workbench + 发送 mock 对话 ✅
-  - 证据：`E:\forINTJwork\alpha-pkg-smoke\pkg-smoke-report.json` + `evidence/`；脚本 `desktop/scripts/alpha-pkg-smoke.mjs`
-- **Alpha ② 记忆可感（2026-11-30）✅**：
-  - MemoryPanel：正式记忆/待审计数、刷新+自动检索、8s 轮询、`active`/`onPendingChange`
-  - App：记忆 tab 待审角标、StatusBar「待审 N」、对话 finally 刷新候选与 status、5s 轮询 shadow_only
-- **Alpha ③ 视频/3D 设置与进度 UX（2026-11-30）✅**：
-  - Settings：生视频/生3D 开关（默认开）+ 视频画幅 16:9/9:16/1:1
-  - `MediaProgressEvent` + Hunyuan poll `onProgress` → Desktop `ASSISTANT_DELTA` 气泡进度
-  - 关闭开关时 fail-closed 文案跳过（不造假文件）
-- **Alpha ④ 腾讯文档外开（2026-11-30）✅**：
-  - IPC `shell.openExternal`（仅 http/https）+ Settings / 系统页「外开 docs.qq.com」
-  - Markdown 链接与 `setWindowOpenHandler` 走系统浏览器/文档客户端
-  - Live OAuth 仍按 I8 fail-closed（无凭证）；不要求应用内预览
-- **下一优先**：可选打包回归冒烟；代码签名/自动更新证明仍可延后。
+- **Alpha ①–④ 安装包验收（2026-12-07）✅**，同一安装包上四项都走过：
+  - 产物：`ts/apps/desktop/release/OpenINTJ-0.4.0-x64.exe`（未签名）→ 静默安装 `E:\forINTJwork\alpha-accept\install\OpenINTJ.exe`
+  - 脚本：`desktop/scripts/alpha-accept.mjs`（`OPENINTJ_PKG_EXE` + `OPENINTJ_MEMORY_WRITER=fixture`）
+  - 报告：`E:\forINTJwork\alpha-accept\alpha-accept-report.json`（`target=package`，`ok=true`，title `OpenINTJ v0.4.0`）+ `evidence/01`–`08`
+  - **①** 安装包拉起工作台并完成后续主路径
+  - **②** 「记住：Alpha验收芒果周五口令」→ 待审候选 → 检索命中原文 →「通过并写入」后「已通过生效」、待审归零
+  - **③** 画幅切到 9:16；关掉生视频得到跳过文案；再打开后气泡出现 `生视频（running）：polling` / `生3D（running）：polling`，并写入 `artifacts/.../video.mp4` 与 `model.glb`（mock 进度，不是又打一发 TokenHub 真任务）
+  - **④** 设置页按钮外开后界面确认「已交给系统打开 https://docs.qq.com」。应用内预览与 OAuth 仍可延后
+- **下一优先**：把这次验收改动提交；代码签名/自动更新证明仍可延后。
 - **P2 最小收口已完成**（§12.15–12.16）。权威排期仍以 §9.6 为准。
 
 ---

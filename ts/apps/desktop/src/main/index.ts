@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createConnectorsFromMcpConfigs } from "@openintj/connectors";
 import { probeOllama } from "@openintj/model-runtime";
 import { loadOpenintjEnv, summarizeLlmEnv } from "@openintj/shared";
 import {
@@ -238,14 +239,30 @@ const isEmbeddingFingerprintBlock = (error: unknown): boolean => {
   );
 };
 
+const isLlmCredentialMissing = (error: unknown): boolean => {
+  if (!error || typeof error !== "object") return false;
+  const code = "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    code === "MODEL_CREDENTIAL_MISSING" ||
+    code === "CONFIG_MISSING" ||
+    /需要\s+[A-Z0-9_]*API_KEY|missing.*api.?key/i.test(message)
+  );
+};
+
 const assembleFromSavedConfig = async (
   savedConfig: AppConfig,
-  extras: { persistMemory?: boolean; credentials?: CredentialStore } = {},
+  extras: {
+    persistMemory?: boolean;
+    credentials?: CredentialStore;
+    llmProviderOverride?: ModelProvider;
+  } = {},
 ): Promise<DesktopAgent> => {
   applySavedLlmEnv(savedConfig);
   applySavedSearchEnv(savedConfig, extras.credentials);
   const { dataDir, workspaceDir } = resolveDesktopPaths(savedConfig);
   const llmProvider =
+    extras.llmProviderOverride ??
     (process.env["LLM_PROVIDER"] as ModelProvider | undefined) ??
     savedConfig.llmProvider ??
     "hunyuan";
@@ -292,6 +309,9 @@ const assembleFromSavedConfig = async (
       ? { enable3DGeneration: savedConfig.enable3DGeneration }
       : {}),
     ...(savedConfig.videoAspectRatio ? { videoAspectRatio: savedConfig.videoAspectRatio } : {}),
+    ...(savedConfig.mcpServers && savedConfig.mcpServers.length > 0
+      ? { connectors: createConnectorsFromMcpConfigs(savedConfig.mcpServers) }
+      : {}),
     // RFC-013: desktop is the host that can actually ask a human — write/execute
     // tool calls require approval (or a capability grant) unless opted out.
     ...(process.env["OPENINTJ_APPROVAL"] === "0"
@@ -300,10 +320,11 @@ const assembleFromSavedConfig = async (
   });
 };
 
-/** 本机 Ollama 未开时不要让窗口起不来。不改磁盘配置；指纹冲突则本轮改内存库。 */
+/** 本机 Ollama 未开或首次启动未配 LLM Key 时不要让窗口起不来。不改磁盘配置；指纹冲突则本轮改内存库。 */
 const assembleFromSavedConfigWithFallback = async (
   savedConfig: AppConfig,
   credentials?: CredentialStore,
+  llmProviderOverride?: ModelProvider,
 ): Promise<DesktopAgent> => {
   const withAutoEmbed = (persistMemory: boolean): Promise<DesktopAgent> => {
     delete process.env["EMBED_PROVIDER"];
@@ -313,12 +334,22 @@ const assembleFromSavedConfigWithFallback = async (
       {
         ...(persistMemory ? { persistMemory: true } : {}),
         ...(credentials ? { credentials } : {}),
+        ...(llmProviderOverride ? { llmProviderOverride } : {}),
       },
     );
   };
   try {
-    return await assembleFromSavedConfig(savedConfig, credentials ? { credentials } : {});
+    return await assembleFromSavedConfig(savedConfig, {
+      ...(credentials ? { credentials } : {}),
+      ...(llmProviderOverride ? { llmProviderOverride } : {}),
+    });
   } catch (error) {
+    if (llmProviderOverride !== "mock" && isLlmCredentialMissing(error)) {
+      console.warn(
+        "[OpenINTJ desktop] LLM API key missing; launching in mock fallback so you can configure credentials in Settings.",
+      );
+      return assembleFromSavedConfigWithFallback(savedConfig, credentials, "mock");
+    }
     if (isOllamaEmbedUnavailable(error)) {
       console.warn(
         "[OpenINTJ desktop] Ollama embedding unavailable; falling back to auto/simple. Start Ollama or switch Embed in Settings.",

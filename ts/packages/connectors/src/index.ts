@@ -9,4 +9,6 @@ export * from "./oauth/tencent-docs-oauth.js";
 export * from "./mcp/transport.js";
 export * from "./mcp/http-sse-transport.js";
 export * from "./mcp/client.js";
+export * from "./mcp/config.js";
 export * from "./mcp/connector.js";
+export * from "./mcp/server.js";

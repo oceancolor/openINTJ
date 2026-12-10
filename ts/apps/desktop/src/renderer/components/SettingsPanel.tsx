@@ -14,6 +14,7 @@ import React from "react";
 import type {
   AppConfig,
   AppConfigPatch,
+  McpServerConfigItem,
   ModelProfile,
   ModelProvider,
   WorkspaceInfo,
@@ -79,6 +80,7 @@ export const SettingsPanel: React.FC = () => {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | undefined>();
   const [saved, setSaved] = React.useState(false);
+  const [docsNotice, setDocsNotice] = React.useState<string>();
   const [profiles, setProfiles] = React.useState<ModelProfile[]>([]);
   const [credentialDrafts, setCredentialDrafts] = React.useState<Record<string, string>>({});
   const [profileTests, setProfileTests] = React.useState<Record<string, string>>({});
@@ -89,6 +91,15 @@ export const SettingsPanel: React.FC = () => {
     baseUrl: "",
   });
   const [searchKeyDraft, setSearchKeyDraft] = React.useState("");
+  const [newMcp, setNewMcp] = React.useState({
+    id: "",
+    mode: "stdio" as "stdio" | "http",
+    command: "",
+    args: "",
+    url: "",
+    tokenEnv: "",
+  });
+  const [mcpImportJson, setMcpImportJson] = React.useState("");
 
   const refresh = React.useCallback(async (): Promise<void> => {
     const api = window.openintj;
@@ -558,11 +569,232 @@ export const SettingsPanel: React.FC = () => {
           </select>
         </label>
 
-        <div className="space-y-2 rounded border border-line p-2" data-testid="tencent-docs-settings">
+        <div className="space-y-2 rounded border border-line p-2" data-testid="mcp-settings">
+          <div className="font-medium text-muted">MCP 服务器（Model Context Protocol）</div>
+          <div className="text-[11px] text-muted">
+            支持 stdio 与 Streamable HTTP / SSE，自动发现 tools / resources /
+            prompts。保存后热重载； 可在「系统」页查看连接状态。敏感 token
+            请填环境变量名（tokenEnv），勿明文写入。
+          </div>
+          {(cfg.mcpServers ?? []).length === 0 ? (
+            <div className="text-[11px] text-muted">暂未配置 MCP 服务器。</div>
+          ) : (
+            <div className="space-y-1.5">
+              {(cfg.mcpServers ?? []).map((srv) => (
+                <div
+                  key={srv.id}
+                  className="flex items-center justify-between gap-2 rounded border border-line bg-white px-2 py-1.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium text-ink">{srv.id}</span>
+                      <span className="rounded bg-inset px-1 text-[10px] text-muted">
+                        {srv.url ? "http" : "stdio"}
+                      </span>
+                    </div>
+                    <div className="truncate font-mono text-[10px] text-muted">
+                      {srv.url ?? [srv.command, ...(srv.args ?? [])].filter(Boolean).join(" ")}
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-1 text-[11px] text-muted">
+                    <input
+                      type="checkbox"
+                      checked={srv.enabled !== false}
+                      disabled={busy}
+                      onChange={(e) => {
+                        const next = (cfg.mcpServers ?? []).map((item) =>
+                          item.id === srv.id ? { ...item, enabled: e.target.checked } : item,
+                        );
+                        void patch({ mcpServers: next });
+                      }}
+                    />
+                    启用
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const next = (cfg.mcpServers ?? []).filter((item) => item.id !== srv.id);
+                      void patch({ mcpServers: next });
+                    }}
+                    className="rounded border border-line px-1.5 py-0.5 text-[11px] text-muted hover:text-signal disabled:opacity-50"
+                  >
+                    删除
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-1.5 pt-1">
+            <input
+              placeholder="服务器 ID（如 filesystem）"
+              value={newMcp.id}
+              disabled={busy}
+              onChange={(e) => setNewMcp((cur) => ({ ...cur, id: e.target.value }))}
+              className="rounded bg-inset px-2 py-1 text-ink"
+            />
+            <select
+              value={newMcp.mode}
+              disabled={busy}
+              onChange={(e) =>
+                setNewMcp((cur) => ({ ...cur, mode: e.target.value as "stdio" | "http" }))
+              }
+              className="rounded bg-inset px-2 py-1 text-ink"
+            >
+              <option value="stdio">stdio（本地进程）</option>
+              <option value="http">http（Streamable HTTP / SSE）</option>
+            </select>
+            {newMcp.mode === "stdio" ? (
+              <>
+                <input
+                  placeholder="命令（如 npx / node / uvx）"
+                  value={newMcp.command}
+                  disabled={busy}
+                  onChange={(e) => setNewMcp((cur) => ({ ...cur, command: e.target.value }))}
+                  className="rounded bg-inset px-2 py-1 text-ink"
+                />
+                <input
+                  placeholder="参数（空格分隔，如 -y @modelcontextprotocol/...）"
+                  value={newMcp.args}
+                  disabled={busy}
+                  onChange={(e) => setNewMcp((cur) => ({ ...cur, args: e.target.value }))}
+                  className="rounded bg-inset px-2 py-1 text-ink"
+                />
+              </>
+            ) : (
+              <>
+                <input
+                  placeholder="端点 URL（https://.../mcp）"
+                  value={newMcp.url}
+                  disabled={busy}
+                  onChange={(e) => setNewMcp((cur) => ({ ...cur, url: e.target.value }))}
+                  className="rounded bg-inset px-2 py-1 text-ink"
+                />
+                <input
+                  placeholder="tokenEnv（可选环境变量名）"
+                  value={newMcp.tokenEnv}
+                  disabled={busy}
+                  onChange={(e) => setNewMcp((cur) => ({ ...cur, tokenEnv: e.target.value }))}
+                  className="rounded bg-inset px-2 py-1 text-ink"
+                />
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={
+              busy ||
+              !newMcp.id.trim() ||
+              (newMcp.mode === "stdio" ? !newMcp.command.trim() : !newMcp.url.trim())
+            }
+            onClick={() => {
+              const id = newMcp.id.trim();
+              const entry: McpServerConfigItem =
+                newMcp.mode === "http"
+                  ? {
+                      id,
+                      enabled: true,
+                      url: newMcp.url.trim(),
+                      ...(newMcp.tokenEnv.trim() ? { tokenEnv: newMcp.tokenEnv.trim() } : {}),
+                    }
+                  : {
+                      id,
+                      enabled: true,
+                      command: newMcp.command.trim(),
+                      ...(newMcp.args.trim()
+                        ? { args: newMcp.args.trim().split(/\s+/).filter(Boolean) }
+                        : {}),
+                    };
+              const next = [...(cfg.mcpServers ?? []).filter((item) => item.id !== id), entry];
+              setNewMcp({
+                id: "",
+                mode: newMcp.mode,
+                command: "",
+                args: "",
+                url: "",
+                tokenEnv: "",
+              });
+              void patch({ mcpServers: next });
+            }}
+            className="rounded bg-ink px-2.5 py-1 text-white disabled:bg-[#e8e9e3] disabled:text-muted"
+          >
+            添加 MCP 服务器
+          </button>
+
+          <details className="pt-1">
+            <summary className="cursor-pointer text-[11px] text-muted hover:text-ink">
+              导入标准 mcpServers JSON（兼容 Claude Desktop / Cursor 格式）
+            </summary>
+            <div className="mt-1.5 space-y-1.5">
+              <textarea
+                rows={4}
+                placeholder={
+                  '{\n  "mcpServers": {\n    "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }\n  }\n}'
+                }
+                value={mcpImportJson}
+                disabled={busy}
+                onChange={(e) => setMcpImportJson(e.target.value)}
+                className="w-full rounded bg-inset p-1.5 font-mono text-[11px] text-ink"
+              />
+              <button
+                type="button"
+                disabled={busy || !mcpImportJson.trim()}
+                onClick={() => {
+                  try {
+                    const parsed = JSON.parse(mcpImportJson) as unknown;
+                    const imported: McpServerConfigItem[] = [];
+                    if (Array.isArray(parsed)) {
+                      for (const item of parsed) {
+                        if (!item || typeof item !== "object") continue;
+                        const rec = item as Record<string, unknown>;
+                        if (typeof rec["id"] === "string" && (rec["command"] || rec["url"])) {
+                          imported.push(rec as McpServerConfigItem);
+                        }
+                      }
+                    } else if (parsed && typeof parsed === "object") {
+                      const obj = parsed as Record<string, unknown>;
+                      const map =
+                        obj["mcpServers"] && typeof obj["mcpServers"] === "object"
+                          ? (obj["mcpServers"] as Record<string, unknown>)
+                          : obj;
+                      for (const [id, val] of Object.entries(map)) {
+                        if (!val || typeof val !== "object") continue;
+                        const rec = val as Record<string, unknown>;
+                        if (rec["command"] || rec["url"]) {
+                          imported.push({ ...(rec as Omit<McpServerConfigItem, "id">), id });
+                        }
+                      }
+                    }
+                    if (imported.length === 0) {
+                      setError("未解析到有效的 MCP 服务器条目（需含 command 或 url）");
+                      return;
+                    }
+                    const byId = new Map<string, McpServerConfigItem>();
+                    for (const cur of cfg.mcpServers ?? []) byId.set(cur.id, cur);
+                    for (const imp of imported) byId.set(imp.id, imp);
+                    setMcpImportJson("");
+                    void patch({ mcpServers: [...byId.values()] });
+                  } catch (e) {
+                    setError(`JSON 解析失败: ${(e as Error).message}`);
+                  }
+                }}
+                className="rounded border border-linedark bg-white px-2 py-1 text-ink hover:bg-inset disabled:opacity-50"
+              >
+                导入并生效
+              </button>
+            </div>
+          </details>
+        </div>
+
+        <div
+          className="space-y-2 rounded border border-line p-2"
+          data-testid="tencent-docs-settings"
+        >
           <div className="font-medium text-muted">腾讯文档</div>
           <div className="text-[11px] text-muted">
-            Alpha 以外开 Web / 文档客户端为准（不要求应用内 Live 预览）。有 OAuth
-            凭证时工具可 list/get；无凭证时连接器 fail-closed。
+            Alpha 以外开 Web / 文档客户端为准（不要求应用内 Live 预览）。有 OAuth 凭证时工具可
+            list/get；无凭证时连接器 fail-closed。
           </div>
           <button
             type="button"
@@ -577,7 +809,7 @@ export const SettingsPanel: React.FC = () => {
                 try {
                   const res = await api.openExternal({ url: "https://docs.qq.com" });
                   if (!res.ok) setError(res.error ?? "无法打开腾讯文档");
-                  else setSaved(true);
+                  else setDocsNotice("已交给系统打开 https://docs.qq.com");
                 } catch (e) {
                   setError((e as Error).message);
                 } finally {
@@ -589,17 +821,23 @@ export const SettingsPanel: React.FC = () => {
           >
             在浏览器 / 文档客户端打开
           </button>
+          {docsNotice ? (
+            <div className="text-moss" data-testid="tencent-docs-opened">
+              {docsNotice}
+            </div>
+          ) : null}
         </div>
 
         <div className="space-y-2 rounded border border-line p-2" data-testid="media-settings">
           <div className="font-medium text-muted">视频 / 3D</div>
           <div className="text-[11px] text-muted">
-            生成耗时可能数分钟；对话气泡会显示轮询进度（submitted → polling → done）。需
-            TokenHub 后付费开通 hy-video / hy-3d。
+            生成耗时可能数分钟；对话气泡会显示轮询进度（submitted → polling → done）。需 TokenHub
+            后付费开通 hy-video / hy-3d。
           </div>
           <label className="flex items-center gap-2">
             <span className="w-24 text-muted">视频画幅</span>
             <select
+              data-testid="video-aspect-ratio"
               value={cfg.videoAspectRatio ?? "16:9"}
               disabled={busy}
               onChange={(e) =>

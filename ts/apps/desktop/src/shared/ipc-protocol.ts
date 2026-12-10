@@ -1105,6 +1105,20 @@ export type WindowChromeAction = z.infer<typeof WindowChromeActionSchema>;
 /** 与 titleBarOverlay.height 一致，自定义标题栏和原生窗口按钮同一行。 */
 export const TITLE_BAR_HEIGHT = 32;
 
+/** 标准 MCP 服务器配置（stdio 或 Streamable HTTP/SSE；敏感 token 走 tokenEnv 环境变量）。 */
+export const McpServerConfigSchema = z.object({
+  id: z.string().min(1),
+  enabled: z.boolean().optional(),
+  command: z.string().optional(),
+  args: z.array(z.string()).optional(),
+  env: z.record(z.string()).optional(),
+  cwd: z.string().optional(),
+  url: z.string().optional(),
+  tokenEnv: z.string().optional(),
+  headers: z.record(z.string()).optional(),
+});
+export type McpServerConfigItem = z.infer<typeof McpServerConfigSchema>;
+
 /**
  * ?????????????????updateConfig ?????? * ??????**????**??????????workspaceDir ????????fs.watch ?????? */
 export const AppConfigSchema = z.object({
@@ -1143,6 +1157,8 @@ export const AppConfigSchema = z.object({
   enable3DGeneration: z.boolean().optional(),
   /** TokenHub hy-video 画幅（aspect_ratio）。 */
   videoAspectRatio: z.enum(["16:9", "9:16", "1:1"]).optional(),
+  /** 标准 MCP 服务器列表（stdio / Streamable HTTP）。 */
+  mcpServers: z.array(McpServerConfigSchema).optional(),
   /** 联网搜索 provider（Tavily / Brave）；API Key 走 CredentialStore id=`web-search`。 */
   searchProvider: z.enum(["tavily", "brave"]).optional(),
   /**
@@ -1183,6 +1199,7 @@ export const AGENT_RUNTIME_CONFIG_KEYS = [
   "enableVideoGeneration",
   "enable3DGeneration",
   "videoAspectRatio",
+  "mcpServers",
   "searchProvider",
 ] as const satisfies ReadonlyArray<keyof AppConfig>;
 

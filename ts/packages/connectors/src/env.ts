@@ -1,25 +1,11 @@
+import { existsSync, readFileSync } from "node:fs";
 import { TENCENT_DOCS_RING_KEY, openCredentialRingFromEnv } from "@openintj/shared";
 import { createCalendarConnector } from "./calendar.js";
 import { createMailConnector } from "./mail.js";
-import { createMcpConnector } from "./mcp/connector.js";
-import { resolveBearerFromEnv } from "./mcp/http-sse-transport.js";
+import { createConnectorsFromMcpConfigs, parseMcpServersConfig } from "./mcp/config.js";
 import { createNotesConnector } from "./notes.js";
 import { createTencentDocsConnector, resolveTencentDocsSession } from "./tencent-docs.js";
 import type { Connector } from "./types.js";
-
-interface McpServerConfig {
-  id: string;
-  /** Stdio MCP server. */
-  command?: string;
-  args?: string[];
-  env?: Record<string, string>;
-  cwd?: string;
-  /** P2-5 HTTP/SSE URL (mutually preferred over command when both set: url wins). */
-  url?: string;
-  /** Name of env var holding bearer token — secret not embedded in JSON. */
-  tokenEnv?: string;
-  headers?: Record<string, string>;
-}
 
 /**
  * Build the env-configured connectors (RFC-016 §1, RFC-017 write opt-in, RFC-022 HTTP MCP).
@@ -27,7 +13,8 @@ interface McpServerConfig {
  * - OPENINTJ_NOTES_DIR    → notes connector
  * - OPENINTJ_CALENDAR_ICS → calendar connector (.ics path)
  * - OPENINTJ_MAIL_MBOX    → mail connector (mbox path)
- * - OPENINTJ_MCP_SERVERS  → JSON [{id, command|url, args?, env?, cwd?, tokenEnv?, headers?}]
+ * - OPENINTJ_MCP_SERVERS  → JSON array or standard `{ "mcpServers": { ... } }`
+ * - OPENINTJ_MCP_CONFIG   → path to standard `mcp.json` file
  * - OPENINTJ_TENCENT_DOCS_TOKEN + CLIENT_ID + OPEN_ID → P3-5 腾讯文档 live（缺任一项则跳过）
  * - OPENINTJ_CREDENTIAL_RING_PATH → OAuth refresh/access（不写进 MCP JSON）
  * - OPENINTJ_CONNECTORS_WRITE=1 → writable notes/calendar (+ mail drafts)
@@ -50,38 +37,19 @@ export const connectorsFromEnv = (env: NodeJS.ProcessEnv = process.env): Connect
       }),
     );
   }
+  const mcpConfigPath = env["OPENINTJ_MCP_CONFIG"]?.trim();
+  if (mcpConfigPath && existsSync(mcpConfigPath)) {
+    try {
+      const raw = readFileSync(mcpConfigPath, "utf8");
+      connectors.push(...createConnectorsFromMcpConfigs(parseMcpServersConfig(raw), env));
+    } catch {
+      // Malformed mcp.json must never block agent startup; skip it.
+    }
+  }
   const mcpRaw = env["OPENINTJ_MCP_SERVERS"];
   if (mcpRaw) {
     try {
-      const servers = JSON.parse(mcpRaw) as McpServerConfig[];
-      for (const server of servers) {
-        if (!server.id) continue;
-        if (server.url) {
-          const bearer = resolveBearerFromEnv(server.tokenEnv, env);
-          connectors.push(
-            createMcpConnector({
-              id: server.id,
-              http: {
-                url: server.url,
-                headers: { ...(server.headers ?? {}), ...(bearer ?? {}) },
-              },
-            }),
-          );
-          continue;
-        }
-        if (!server.command) continue;
-        connectors.push(
-          createMcpConnector({
-            id: server.id,
-            stdio: {
-              command: server.command,
-              ...(server.args ? { args: server.args } : {}),
-              ...(server.env ? { env: server.env } : {}),
-              ...(server.cwd ? { cwd: server.cwd } : {}),
-            },
-          }),
-        );
-      }
+      connectors.push(...createConnectorsFromMcpConfigs(parseMcpServersConfig(mcpRaw), env));
     } catch {
       // Malformed MCP config must never block agent startup; skip it.
     }

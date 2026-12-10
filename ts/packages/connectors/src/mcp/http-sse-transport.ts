@@ -1,7 +1,7 @@
 import type { JsonRpcMessage, McpTransport } from "./transport.js";
 
 export interface HttpSseTransportOpts {
-  /** MCP HTTP endpoint (Streamable HTTP / SSE). */
+  /** MCP HTTP endpoint (Streamable HTTP 2025-03-26 / legacy SSE). */
   url: string;
   /** Static headers (Authorization resolved from env by caller). */
   headers?: Record<string, string>;
@@ -10,9 +10,11 @@ export interface HttpSseTransportOpts {
 }
 
 /**
- * P2-5 minimal HTTP/SSE MCP transport (RFC-022).
- * - send(): POST JSON-RPC; accept application/json or text/event-stream
+ * MCP Streamable HTTP / SSE transport (RFC-022 + MCP 2025-03-26):
+ * - send(): POST JSON-RPC; tracks `Mcp-Session-Id` header across requests;
+ *   accepts `application/json`, `text/event-stream`, or `202 Accepted` (notifications)
  * - optional GET SSE for server→client notifications when supported
+ * - close(): sends best-effort `DELETE` with `Mcp-Session-Id` to end the session
  * Credentials must be injected via headers (env/keyring), never written to disk.
  */
 export const createHttpSseTransport = (opts: HttpSseTransportOpts): McpTransport => {
@@ -23,18 +25,25 @@ export const createHttpSseTransport = (opts: HttpSseTransportOpts): McpTransport
   let messageCb: ((message: JsonRpcMessage) => void) | undefined;
   let closeCb: (() => void) | undefined;
   let closed = false;
+  let sessionId: string | undefined;
   let sseAbort: AbortController | undefined;
 
   const baseHeaders = (): Record<string, string> => ({
     Accept: "application/json, text/event-stream",
     "Content-Type": "application/json",
+    ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
     ...(opts.headers ?? {}),
   });
 
+  const captureSession = (res: Response): void => {
+    const sid = res.headers?.get?.("mcp-session-id") ?? res.headers?.get?.("Mcp-Session-Id");
+    if (sid?.trim()) sessionId = sid.trim();
+  };
+
   const emitSseChunk = (chunk: string): void => {
-    for (const block of chunk.split("\n\n")) {
+    for (const block of chunk.split(/\r?\n\r?\n/)) {
       const dataLines = block
-        .split("\n")
+        .split(/\r?\n/)
         .filter((line) => line.startsWith("data:"))
         .map((line) => line.slice(5).trimStart());
       if (dataLines.length === 0) continue;
@@ -59,6 +68,7 @@ export const createHttpSseTransport = (opts: HttpSseTransportOpts): McpTransport
           signal: sseAbort.signal,
         });
         if (!res.ok || !res.body) return;
+        captureSession(res);
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
@@ -66,7 +76,7 @@ export const createHttpSseTransport = (opts: HttpSseTransportOpts): McpTransport
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split("\n\n");
+          const parts = buffer.split(/\r?\n\r?\n/);
           buffer = parts.pop() ?? "";
           for (const part of parts) emitSseChunk(part);
         }
@@ -88,7 +98,26 @@ export const createHttpSseTransport = (opts: HttpSseTransportOpts): McpTransport
             headers: baseHeaders(),
             body: JSON.stringify(message),
           });
-          const contentType = res.headers.get("content-type") ?? "";
+          captureSession(res);
+          // 202 Accepted / 204 No Content: normal for JSON-RPC notifications.
+          if (res.status === 202 || res.status === 204) return;
+          if (!res.ok) {
+            if (message.id === undefined) return;
+            let detail = `HTTP ${res.status}`;
+            try {
+              const text = await res.text();
+              if (text.trim()) detail = `HTTP ${res.status}: ${text.slice(0, 200)}`;
+            } catch {
+              // ignore body read error
+            }
+            messageCb?.({
+              jsonrpc: "2.0",
+              id: message.id,
+              error: { code: -32000, message: detail },
+            });
+            return;
+          }
+          const contentType = res.headers?.get?.("content-type") ?? "";
           if (contentType.includes("text/event-stream")) {
             const text = await res.text();
             emitSseChunk(text);
@@ -117,8 +146,16 @@ export const createHttpSseTransport = (opts: HttpSseTransportOpts): McpTransport
     },
     close() {
       closed = true;
+      const activeSession = sessionId;
+      sessionId = undefined;
       sseAbort?.abort();
       sseAbort = undefined;
+      if (activeSession) {
+        void fetchImpl(opts.url, {
+          method: "DELETE",
+          headers: { ...(opts.headers ?? {}), "Mcp-Session-Id": activeSession },
+        }).catch(() => {});
+      }
       closeCb?.();
     },
   };

@@ -159,9 +159,7 @@ export const SystemPanel: React.FC = () => {
               <Badge text="tencent-docs" />
               <Badge
                 text={
-                  connectors.some((c) => c.id === "tencent-docs" && c.ok)
-                    ? "已接入"
-                    : "外开可用"
+                  connectors.some((c) => c.id === "tencent-docs" && c.ok) ? "已接入" : "外开可用"
                 }
                 tone={
                   connectors.some((c) => c.id === "tencent-docs" && c.ok)
@@ -174,10 +172,12 @@ export const SystemPanel: React.FC = () => {
                 data-testid="system-open-tencent-docs"
                 disabled={busy}
                 onClick={() => {
-                  void window.openintj?.openExternal?.({ url: "https://docs.qq.com" }).then((res) => {
-                    if (res && !res.ok) setError(res.error ?? "无法打开腾讯文档");
-                    else setNotice("已请求系统打开 docs.qq.com");
-                  });
+                  void window.openintj
+                    ?.openExternal?.({ url: "https://docs.qq.com" })
+                    .then((res) => {
+                      if (res && !res.ok) setError(res.error ?? "无法打开腾讯文档");
+                      else setNotice("已请求系统打开 docs.qq.com");
+                    });
                 }}
                 className="rounded bg-inset px-2 py-0.5 text-ink hover:bg-rail disabled:opacity-50"
               >
@@ -189,26 +189,28 @@ export const SystemPanel: React.FC = () => {
             </div>
           </div>
           {connectors.filter((c) => c.id !== "tencent-docs").length === 0 &&
-          !connectors.some((c) => c.id === "tencent-docs") ? null : (
-            connectors
-              .filter((c) => c.id !== "tencent-docs")
-              .map((c) => (
-                <div key={c.id} className="border-l border-linedark pl-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-ink">{c.displayName}</span>
-                    <Badge text={c.id} />
-                    <Badge
-                      text={c.ok ? "正常" : "异常"}
-                      tone={c.ok ? STATUS_BADGE.completed : STATUS_BADGE.failed}
-                    />
-                    <span className="text-muted">{c.toolCount} 个工具</span>
+          !connectors.some((c) => c.id === "tencent-docs")
+            ? null
+            : connectors
+                .filter((c) => c.id !== "tencent-docs")
+                .map((c) => (
+                  <div key={c.id} className="border-l border-linedark pl-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-ink">{c.displayName}</span>
+                      <Badge text={c.id} />
+                      <Badge
+                        text={c.ok ? "正常" : "异常"}
+                        tone={c.ok ? STATUS_BADGE.completed : STATUS_BADGE.failed}
+                      />
+                      <span className="text-muted">{c.toolCount} 个工具</span>
+                    </div>
+                    {c.detail ? (
+                      <div className="text-muted mt-0.5 break-words">{c.detail}</div>
+                    ) : null}
                   </div>
-                  {c.detail ? <div className="text-muted mt-0.5 break-words">{c.detail}</div> : null}
-                </div>
-              ))
-          )}
+                ))}
           {connectors.length === 0 ? (
-            <Empty text="其它连接器未配置（笔记/日历/邮件/MCP 经 env 启用后显示）。" />
+            <Empty text="其它连接器未配置（MCP 可在「设置 → MCP 服务器」添加，或经 OPENINTJ_MCP_SERVERS / OPENINTJ_MCP_CONFIG 配置）。" />
           ) : null}
         </Section>
 

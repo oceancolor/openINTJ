@@ -4,6 +4,7 @@ import { loadOpenintjEnv } from "@openintj/shared";
 import { Command } from "commander";
 import kleur from "kleur";
 import { type LlmProvider, assembleAgentAsync } from "./agent.js";
+import { registerMcpCommands } from "./mcp-command.js";
 import { parseProductBehaviorCohort } from "./product-behavior-option.js";
 
 // CLI 是开发者直接调用的入口，最常忘记 export $env:HUNYUAN_API_KEY；
@@ -416,6 +417,8 @@ async function importServe(): Promise<{
     };
   }
 }
+
+registerMcpCommands(program);
 
 program.parseAsync().catch((err) => {
   console.error(kleur.red("[error]"), err);
