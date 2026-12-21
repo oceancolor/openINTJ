@@ -154,6 +154,7 @@ export const deriveTrajectory = (events: readonly JournalEvent[]): DerivedTrajec
   for (const event of activeJournalEvents(events)) {
     if (
       event.type !== "plan.created" &&
+      event.type !== "plan.step" &&
       event.type !== "react.thought" &&
       event.type !== "tool.call" &&
       event.type !== "tool.result" &&
@@ -173,11 +174,13 @@ export const deriveTrajectory = (events: readonly JournalEvent[]): DerivedTrajec
               `目标：${event.goal}`,
               ...event.steps.map((s, i) => `${i + 1}. ${s.title}（验收：${s.acceptance}）`),
             ].join("\n")
-          : event.type === "react.thought" || event.type === "assistant"
-            ? event.content
-            : event.type === "tool.call"
-              ? event.tool
-              : event.observation,
+          : event.type === "plan.step"
+            ? `[${event.stepId}] ${event.status} · ${event.detail}`
+            : event.type === "react.thought" || event.type === "assistant"
+              ? event.content
+              : event.type === "tool.call"
+                ? event.tool
+                : event.observation,
     };
     if (event.turnId) entry.turnId = event.turnId;
     if (event.step !== undefined) entry.step = event.step;

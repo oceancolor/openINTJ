@@ -4,12 +4,14 @@ import {
   type ContextWindowSnapshot,
   type EmbeddingProvider,
   type HookBus,
+  type MemoryFragment,
   type ShadedFragment,
   type ShaderConfig,
   type Summarizer,
   type TaskTypeType,
   estimateTokens,
 } from "@openintj/core";
+import { type ContextCandidates, contextMatch, contextQueryVector } from "./context-retrieval.js";
 import { MemoryRetriever, type RankedMemory } from "./retriever.js";
 import { type MemoryScope, isFragmentVisibleToScope } from "./scope.js";
 import { ShaderPipeline } from "./shader/pipeline.js";
@@ -32,10 +34,9 @@ export interface ContextEngineOpts {
    * 返回 RankedMemory[] 后仍走原 ShaderPipeline。用于把 session 级 HybridRetriever 接进主循环。
    * 默认 undefined → 行为零变化。
    */
-  candidateRetrieve?: (
-    query: string,
-    opts: { topK?: number; taskType?: TaskTypeType; scope?: MemoryScope },
-  ) => Promise<RankedMemory[]>;
+  candidateRetrieve?: ContextCandidates;
+  /** Explicit fixed cosine floor. Overrides adaptive multilingual-e5-small selection. */
+  minSemanticSimilarity?: number;
 }
 
 export interface BuildContextInput {
@@ -69,17 +70,35 @@ export class ContextEngine {
   readonly retriever: MemoryRetriever;
   readonly pipeline: ShaderPipeline;
   private readonly hooks?: HookBus;
+  private readonly clock: () => number;
   private readonly candidateRetrieve?: ContextEngineOpts["candidateRetrieve"];
+  private readonly minSemanticSimilarity: number;
+  private readonly adaptiveE5: boolean;
+  // Planning and execution share one run object. Cache only the query vector,
+  // so deletions, expiry and changes to visibility are checked on every read.
+  private readonly queryVectors = new WeakMap<
+    MemoryScope,
+    { query: string; vector: readonly number[] }
+  >();
   /** F10：已记过使用的 usageEventId 集合（同事件重复 build 幂等）。 */
   private readonly recordedUsageEvents = new Set<string>();
 
   constructor(opts: ContextEngineOpts) {
     this.store = opts.store;
+    this.clock = opts.clock ?? (() => Date.now() / 1000);
     const retrieverOpts: { clock?: () => number; embedder?: EmbeddingProvider } = {};
     if (opts.clock !== undefined) retrieverOpts.clock = opts.clock;
     if (opts.embedder !== undefined) retrieverOpts.embedder = opts.embedder;
     this.retriever =
       opts.retriever ?? new MemoryRetriever(opts.store, opts.shaderConfig, retrieverOpts);
+    // E5 cosine values cluster much higher than MiniLM. These are initial
+    // admission thresholds, independent of ranking weights or importance.
+    this.minSemanticSimilarity =
+      opts.minSemanticSimilarity ??
+      (/multilingual-e5/i.test(this.retriever.embedder.name) ? 0.87 : 0.45);
+    this.adaptiveE5 =
+      opts.minSemanticSimilarity === undefined &&
+      /multilingual-e5-small$/i.test(this.retriever.embedder.name);
     if (opts.candidateRetrieve !== undefined) this.candidateRetrieve = opts.candidateRetrieve;
     const pipeOpts: ConstructorParameters<typeof ShaderPipeline>[0] = {};
     if (opts.shaderConfig !== undefined) pipeOpts.config = opts.shaderConfig;
@@ -91,26 +110,59 @@ export class ContextEngine {
     if (opts.hooks !== undefined) this.hooks = opts.hooks;
   }
 
-  async build(input: BuildContextInput): Promise<ContextWindowSnapshot> {
-    // 1) 检索（自动适配 sync / async embedder）。
-    //    注入了 candidateRetrieve（A1.3 opt-in）则走它，否则用默认 MemoryRetriever。
-    const retrieveOpts: { topK?: number; taskType?: TaskTypeType; scope?: MemoryScope } = {
+  /** Select evidence before a plan or prompt, without changing usage or budget. */
+  async selectMemories(
+    input: Pick<BuildContextInput, "query" | "taskType" | "topK" | "scope">,
+    include?: (fragment: MemoryFragment) => boolean,
+  ): Promise<RankedMemory[]> {
+    const topK = Math.trunc(input.topK ?? this.pipeline.config.maxFragmentsPerQuery);
+    if (!(topK > 0) || !input.query.trim() || (!this.candidateRetrieve && !this.store.totalCount)) {
+      return [];
+    }
+    const cached = input.scope && this.queryVectors.get(input.scope);
+    const queryEmbedding =
+      cached?.query === input.query
+        ? cached.vector
+        : await contextQueryVector(this.retriever.embedder, input.query);
+    // A provider outage should degrade both phases of this run without
+    // repeating a timeout. A new run has a fresh scope object and can retry.
+    if (input.scope && queryEmbedding !== cached?.vector) {
+      this.queryVectors.set(input.scope, { query: input.query, vector: queryEmbedding });
+    }
+    const adaptive = this.adaptiveE5 && queryEmbedding.length > 0;
+    const matches = adaptive ? undefined : contextMatch(input.query, this.minSemanticSimilarity);
+    const eligible = (fragment: MemoryFragment) =>
+      isFragmentVisibleToScope(fragment, input.scope) &&
+      isCurrentlyValid(fragment, this.clock()) &&
+      (!include || include(fragment));
+    const retrieveOpts = {
+      // Compare candidates before the ranking cutoff: importance and BM25 can
+      // otherwise displace the strongest raw cosine even when topK is one.
+      topK: adaptive ? Math.max(topK, this.store.totalCount) : topK,
+      queryEmbedding,
       taskType: input.taskType,
+      ...(input.scope ? { scope: input.scope } : {}),
+      accept: (fragment: MemoryFragment, cosine: number) =>
+        eligible(fragment) && (!matches || matches(fragment, queryEmbedding.length ? cosine : 0)),
     };
-    if (input.topK !== undefined) retrieveOpts.topK = input.topK;
-    if (input.scope !== undefined) retrieveOpts.scope = input.scope;
-    const unfiltered: RankedMemory[] = this.candidateRetrieve
-      ? await this.candidateRetrieve(input.query, retrieveOpts)
+    // External sources can ignore the pre-filter. Recheck before computing a margin.
+    const candidates = this.candidateRetrieve
+      ? (await this.candidateRetrieve(input.query, retrieveOpts)).filter((hit) =>
+          retrieveOpts.accept(hit.fragment, hit.components.relevance),
+        )
       : await this.retriever.retrieveAsync(input.query, retrieveOpts);
-    // The default retriever filters before topK; an injected candidate
-    // retriever only gets post-filtering here (defense in depth, and the
-    // reason hosts should prefer pre-filtered candidate sources).
-    // F08: validity (expired/superseded) is filtered at every entry, same as scope.
-    const ranked: RankedMemory[] = unfiltered.filter(
-      (r) =>
-        isCurrentlyValid(r.fragment) &&
-        (input.scope === undefined || isFragmentVisibleToScope(r.fragment, input.scope)),
-    );
+    if (!adaptive) return candidates.slice(0, topK);
+    const admit = contextMatch(input.query, this.minSemanticSimilarity, candidates);
+    const selected: RankedMemory[] = [];
+    for (const hit of candidates) {
+      if (admit(hit.fragment, hit.components.relevance)) selected.push(hit);
+      if (selected.length >= topK) break;
+    }
+    return selected;
+  }
+
+  async build(input: BuildContextInput): Promise<ContextWindowSnapshot> {
+    const ranked = await this.selectMemories(input);
 
     // 2) 着色
     const shaderOpts = input.traceId ? { traceId: input.traceId } : undefined;
@@ -159,9 +211,9 @@ export class ContextEngine {
 
     // F10：真正进入最终 prompt 的片段才记使用；同 usageEventId 幂等。
     if (input.usageEventId && !this.recordedUsageEvents.has(input.usageEventId)) {
-      this.recordedUsageEvents.add(input.usageEventId);
       const injectedIds = shadeResult.shaded.map((s) => s.fragmentId);
       if (injectedIds.length > 0) {
+        this.recordedUsageEvents.add(input.usageEventId);
         this.store.recordUsage(injectedIds);
         if (this.hooks) {
           await this.hooks.emit("event.MEMORY_INJECTED", {

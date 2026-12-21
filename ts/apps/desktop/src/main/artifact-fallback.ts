@@ -1,5 +1,6 @@
 /** Detect user asks that should leave a workspace file even if the model skipped write_file. */
 
+import { isReadOnlyArtifactQuery } from "@openintj/core";
 import { requestsArtifactPreview } from "../shared/workspace-view.js";
 
 /** OOXML 扩展名：当前 write_file 只能写 UTF-8，绝不能以这些扩展名落盘假文件。 */
@@ -29,7 +30,7 @@ export const requestsSpreadsheet = (query: string): boolean =>
 
 /** 需要调用生图模型，而不是对话/视觉理解模型。 */
 export const requestsImageGeneration = (query: string): boolean => {
-  if (requestsArtifactPreview(query)) return false;
+  if (requestsArtifactPreview(query) || isReadOnlyArtifactQuery(query)) return false;
   // 「带封面的幻灯片」是文档意图，不是文生图。
   if (requestsSlideOrDeck(query) || requestsSpreadsheet(query)) return false;
   return (
@@ -40,12 +41,13 @@ export const requestsImageGeneration = (query: string): boolean => {
 };
 
 export const requestsFileArtifact = (query: string): boolean =>
-  requestsImageArtifact(query) ||
-  requestsSlideOrDeck(query) ||
-  requestsSpreadsheet(query) ||
-  /(?:创建|生成|写入|保存|输出|落盘|create|generate|write|save).{0,40}(?:文件|文档|代码|脚本|file|document|script|[A-Za-z0-9_.-]+\.[A-Za-z0-9]+)/iu.test(
-    query,
-  );
+  !isReadOnlyArtifactQuery(query) &&
+  (requestsImageArtifact(query) ||
+    requestsSlideOrDeck(query) ||
+    requestsSpreadsheet(query) ||
+    /(?:创建|生成|写入|保存|输出|落盘|create|generate|write|save).{0,40}(?:文件|文档|代码|脚本|file|document|script|[A-Za-z0-9_.-]+\.[A-Za-z0-9]+)/iu.test(
+      query,
+    ));
 
 export const fallbackArtifactPath = (query: string, taskId: string): string => {
   const explicit = query.match(

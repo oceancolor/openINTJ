@@ -16,6 +16,14 @@ import {
 } from "../src/main/artifact-fallback.js";
 
 describe("artifact fallback", () => {
+  it("does not materialize files for questions about existing artifacts", () => {
+    expect(requestsFileArtifact("海报和讲义都在排队，请写出先打印的一项")).toBe(false);
+    expect(requestsFileArtifact("请分析这张图片里的表格")).toBe(false);
+    expect(requestsImageGeneration("请比较这两张封面图")).toBe(false);
+    expect(requestsFileArtifact("读取原表格并导出一份新的 Excel")).toBe(true);
+    expect(requestsImageGeneration("分析文章并生成封面图")).toBe(true);
+  });
+
   it("treats cover-image asks as file artifacts", () => {
     const query = "请生成一张以「大厂病」为主题的评论文章封面图";
     expect(requestsImageArtifact(query)).toBe(true);

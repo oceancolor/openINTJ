@@ -147,10 +147,20 @@ const extractPseudoToolCall = (
   return undefined;
 };
 
+/** Reading, discussing or answering about an artifact does not request a file.
+ * Keep mixed tasks such as "inspect the source and save a report" actionable. */
+export const isReadOnlyArtifactQuery = (query: string): boolean =>
+  /(?:读取|查看|检查|审阅|阅读|概括|总结|分析|解释|比较|判断|推断|回答|写出|请问|\b(?:read|inspect|review|summarize|explain|compare|analyze|answer)\b)/iu.test(
+    query,
+  ) &&
+  !/(?:创建|生成|写入|保存|输出到|写到|落盘|修改|更新|覆盖|导出|绘制|制作|(?:画|做|设计|输出).{0,32}(?:封面|海报|配图|插图|图片|图像|幻灯片|演示文稿|PPT|表格|文件|文档|excel)|(?:输出|写出).{0,48}[A-Za-z0-9_.-]+\.[A-Za-z0-9]+|\b(?:create|generate|write|save|update|edit|modify|make|draw|export|design)\b)/iu.test(
+    query,
+  );
+
 /** P0-1：用户话是否要求落盘文件（与 desktop artifact-fallback 同口径，core 自洽无反向依赖）。 */
 export const queryRequestsFileWrite = (query: string): boolean => {
   const q = query.trim();
-  if (!q) return false;
+  if (!q || isReadOnlyArtifactQuery(q)) return false;
   if (
     /封面|海报|配图|插图|\.svg\b|\.png\b|\.jpe?g\b|\.webp\b|幻灯片|演示文稿|PPT|pptx|表格|\.xlsx\b|excel/iu.test(
       q,

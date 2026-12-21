@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ModelRuntimeError } from "./errors.js";
-import type { EmbeddingFingerprint } from "./types.js";
+import type { EmbeddingFingerprint, ResolvedEmbed } from "./types.js";
 import { EMBEDDING_FINGERPRINT_FILENAME } from "./types.js";
 
 export const fingerprintPath = (dataDir: string): string =>
@@ -9,6 +9,13 @@ export const fingerprintPath = (dataDir: string): string =>
 
 export const canonicalEmbeddingFingerprint = (fp: EmbeddingFingerprint): string =>
   `v${fp.schemaVersion}:${fp.provider}:${fp.model}:${fp.dimension}`;
+
+export const embeddingFingerprintFor = (resolved: ResolvedEmbed): EmbeddingFingerprint => ({
+  schemaVersion: 1,
+  provider: resolved.status.provider,
+  model: resolved.fingerprintModel ?? resolved.status.model,
+  dimension: resolved.dimension,
+});
 
 export const readEmbeddingFingerprint = async (
   dataDir: string,

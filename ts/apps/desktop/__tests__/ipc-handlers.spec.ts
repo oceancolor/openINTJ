@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   ChatRequestSchema,
+  ChatResponseSchema,
   DormantDecisionResponseSchema,
   DormantListResponseSchema,
   DormantMineResponseSchema,
@@ -38,6 +39,7 @@ import { assembleDesktopAgent } from "../src/main/agent.js";
 import { createConfigService } from "../src/main/config-store.js";
 import { type IpcDeps, registerIpcHandlers } from "../src/main/ipc-handlers.js";
 import { createWorkbenchStore } from "../src/main/workbench-store.js";
+import { formatPlanMessage } from "../src/renderer/plan-message.js";
 import {
   WorkspaceInfoSchema,
   WorkspaceReadResponseSchema,
@@ -221,6 +223,99 @@ describe("IPC handler registration", () => {
       ]),
     );
     workbench.close();
+  });
+
+  it("CHAT projects only the current plan's checkpoints and judgment without raw receipts", async () => {
+    const handlers: Handlers = new Map();
+    const workbench = createWorkbenchStore({ dbPath: ":memory:", defaultWorkspaceRoot: tmpdir() });
+    const conversationId = workbench.bootstrap().conversations[0]!.id;
+    const agent = await assembleDesktopAgent({ llmProvider: "mock", embedProvider: "simple" });
+    const reg = registerIpcHandlers(agent, undefined, makeFakeIpc(handlers), { workbench });
+    try {
+      const run = agent.run.bind(agent);
+      vi.spyOn(agent, "run").mockImplementationOnce(async (query, opts) => {
+        const turnId = opts!.journal!.turnId;
+        const journal = workbench.journal();
+        const steps = [
+          { id: "s1", title: "检查容量", acceptance: "容量清单", dependencies: [] },
+          { id: "s2", title: "备份", acceptance: "校验和匹配", dependencies: ["s1"] },
+          { id: "s3", title: "切换", acceptance: "流量验证", dependencies: ["s2"] },
+        ];
+        const plan = {
+          type: "plan.created",
+          source: "llm",
+          conversationId,
+          turnId,
+          steps,
+        } as const;
+        const receipt = {
+          type: "plan.step",
+          conversationId,
+          turnId,
+          status: "completed",
+          accepted: true,
+          detail: '{"answer":"INTERNAL_RECEIPT"}',
+        } as const;
+        journal.append({ ...plan, goal: "旧方案" });
+        journal.append({ ...receipt, stepId: "s3" });
+        journal.append({
+          ...plan,
+          goal: "迁移",
+          judgment: {
+            stance: "challenge",
+            assumptions: ["空间足够"],
+            facts: ["仅剩 2 GB"],
+            objections: ["快照可能失败"],
+            alternatives: ["扩容后再备份"],
+          },
+        });
+        journal.append({ ...receipt, stepId: "s1" });
+        journal.append({
+          ...receipt,
+          stepId: "s2",
+          status: "blocked",
+          accepted: false,
+          detail: "空间不足",
+        });
+        journal.append({ ...receipt, stepId: "s3", turnId: "another-turn" });
+        return run(query, opts);
+      });
+      const response = await handlers.get(IPC.CHAT)?.({}, { query: "继续", conversationId });
+      const plan = ChatResponseSchema.parse(response).plan!;
+      expect(JSON.stringify(response)).not.toContain("INTERNAL_RECEIPT");
+      expect(plan.steps.map((s) => s.status)).toEqual(["completed", "blocked", undefined]);
+      const message = formatPlanMessage(plan);
+      expect(message).toContain("已验收 1/3");
+      expect(message).toContain("待验证：空间足够");
+      expect(message).toContain("异议：快照可能失败");
+      expect(message).toContain("备选：扩容后再备份");
+      expect(message).toContain("[受阻] 备份（依赖：1，验收：校验和匹配） · 空间不足");
+      expect(message).toContain("[未验收] 切换");
+    } finally {
+      reg.unregister();
+      await agent.close();
+      workbench.close();
+    }
+  });
+
+  it("does not infer completion from a legacy plan or an unaccepted step", () => {
+    const step = { id: "s1", title: "检查容量", acceptance: "容量清单" };
+    const plan = { goal: "迁移", source: "llm", steps: [step] };
+    expect(formatPlanMessage(plan)).toBe("【执行计划】迁移\n1. 检查容量（验收：容量清单）");
+    const content = formatPlanMessage({
+      ...plan,
+      steps: [{ ...step, status: "completed", accepted: false }],
+    });
+    expect(content).toContain("已验收 0/1");
+    expect(content).toContain("[未验收]");
+    const draft = formatPlanMessage({
+      ...plan,
+      advisoryOnly: true,
+      steps: [{ ...step, blockedIf: "无容量记录", status: "completed", accepted: true }],
+    });
+    expect(draft).toContain("仅供参考");
+    expect(draft).toContain("暂停条件：无容量记录");
+    expect(draft).not.toContain("已验收");
   });
 
   it("WORKBENCH_MESSAGES_CLEAR deletes persisted conversation messages", async () => {

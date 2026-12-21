@@ -450,7 +450,30 @@ export const ChatResponseSchema = z.object({
     .object({
       goal: z.string(),
       source: z.string(),
-      steps: z.array(z.object({ id: z.string(), title: z.string(), acceptance: z.string() })),
+      advisoryOnly: z.boolean().optional(),
+      judgment: z
+        .object({
+          stance: z.enum(["support", "conditional", "challenge", "uncertain"]),
+          facts: z.array(z.string()),
+          assumptions: z.array(z.string()),
+          objections: z.array(z.string()),
+          alternatives: z.array(z.string()),
+        })
+        .optional(),
+      steps: z.array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          acceptance: z.string(),
+          dependencies: z.array(z.string()).optional(),
+          verification: z.enum(["tool", "text"]).optional(),
+          blockedIf: z.string().optional(),
+          replanIf: z.string().optional(),
+          status: z.enum(["completed", "blocked", "replan", "failed", "skipped"]).optional(),
+          accepted: z.boolean().optional(),
+          detail: z.string().max(100).optional(),
+        }),
+      ),
     })
     .optional(),
   command: z

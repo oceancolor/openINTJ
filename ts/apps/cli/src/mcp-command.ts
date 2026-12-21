@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { McpServer, type McpServerTool, createStdioServerTransport } from "@openintj/connectors";
 import type { Command } from "commander";
 import kleur from "kleur";
-import { type LlmProvider, assembleAgentAsync } from "./agent.js";
+import { type LlmProvider, assembleAgentAsync, cliEmbedProvider } from "./agent.js";
 
 /**
  * Register `openintj mcp` subcommands:
@@ -26,7 +26,7 @@ export const registerMcpCommands = (program: Command): void => {
       if (opts.workspace) process.env["OPENINTJ_WORKSPACE_DIR"] = opts.workspace;
       const agent = await assembleAgentAsync({
         llmProvider: opts.provider,
-        embedProvider: "mock",
+        embedProvider: cliEmbedProvider("mock"),
       });
       try {
         await agent.initConnectors();
@@ -170,7 +170,10 @@ export const registerMcpCommands = (program: Command): void => {
     .command("list")
     .description("检查已配置的 MCP 连接器状态及发现的工具")
     .action(async () => {
-      const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+      const agent = await assembleAgentAsync({
+        llmProvider: "mock",
+        embedProvider: cliEmbedProvider("mock"),
+      });
       try {
         await agent.initConnectors();
       } catch (error) {

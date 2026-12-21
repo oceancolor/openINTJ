@@ -36,6 +36,7 @@ import { TimelinePanel } from "./components/TimelinePanel.js";
 import { TitleBar } from "./components/TitleBar.js";
 import type { TrajectoryEntry } from "./components/TrajectoryPanel.js";
 import { UpdateBanner } from "./components/UpdateBanner.js";
+import { formatPlanMessage } from "./plan-message.js";
 import { FilePreview, WorkspaceWorkbench, desktopWorkspaceClient } from "./workspace/index.js";
 import "./types.js";
 
@@ -701,15 +702,9 @@ export const App = (): JSX.Element => {
         messageKind: res.inputStructure?.action === "clarify" ? "clarification" : "answer",
         ...(res.inputStructure ? { inputStructure: res.inputStructure } : {}),
       };
-      // R1 计划显性化：本轮生成了执行计划则先以系统消息呈现，再给答复。
+      // 本轮计划与节点验收状态来自 journal，不根据最终答复推断完成度。
       const planMessage: ChatMessage | undefined = res.plan
-        ? {
-            role: "system",
-            content: [
-              `【执行计划】目标：${res.plan.goal}`,
-              ...res.plan.steps.map((s, i) => `${i + 1}. ${s.title}（验收：${s.acceptance}）`),
-            ].join("\n"),
-          }
+        ? { role: "system", content: formatPlanMessage(res.plan) }
         : undefined;
       setMessages((current) => {
         const insert: ChatMessage[] = planMessage ? [planMessage, assistant] : [assistant];

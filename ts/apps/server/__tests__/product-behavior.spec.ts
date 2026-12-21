@@ -28,7 +28,7 @@ describe("server RFC-006 Product Behavior regression", () => {
 
     expect(cohorts).toEqual([true]);
     expect((await agent.status()).productBehavior).toEqual({
-      version: "1.2.0",
+      version: "1.3.0",
       enabled: true,
       cohort: "treatment",
     });

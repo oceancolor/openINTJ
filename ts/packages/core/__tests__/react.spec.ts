@@ -10,7 +10,20 @@ import {
   type ToolCallResult,
   type ToolDescriptor,
   __test__,
+  queryRequestsFileWrite,
 } from "../src/index.js";
+
+it("distinguishes reading an input file from producing an output file", () => {
+  expect(queryRequestsFileWrite("读取 package.json 并说出包名")).toBe(false);
+  expect(queryRequestsFileWrite("Review the existing README.md")).toBe(false);
+  expect(queryRequestsFileWrite("读取 package.json，再写入 details.md")).toBe(true);
+  expect(queryRequestsFileWrite("Read source.txt and save report.md")).toBe(true);
+  expect(queryRequestsFileWrite("两张海报排队打印。请写出先打印的那张。")).toBe(false);
+  expect(queryRequestsFileWrite("比较两份 PPT 并回答问题")).toBe(false);
+  expect(queryRequestsFileWrite("分析原始数据，做一份销售表格")).toBe(true);
+  expect(queryRequestsFileWrite("分析原始数据并输出 result.md")).toBe(true);
+  expect(queryRequestsFileWrite("请解释设计理念并绘制海报")).toBe(true);
+});
 
 const silentLogger: HookLogger = { warn: () => {}, error: () => {} };
 

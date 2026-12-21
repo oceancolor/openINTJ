@@ -8,9 +8,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TaskType } from "@openintj/core";
+import { MockLlmClient } from "@openintj/model-runtime";
 import { SqliteTaskStore } from "@openintj/storage-sqlite";
 import type { StoredTaskRun } from "@openintj/taskpool";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { assembleDesktopAgent } from "../src/main/agent.js";
 
 const RUN_E2E = process.env["OPENINTJ_E2E"] === "1";
@@ -84,6 +85,60 @@ describe("desktop agent (memory mode default)", () => {
 });
 
 describeE2E("desktop agent (real persistence)", { timeout: 30_000 }, () => {
+  it("reopens the original explicit DAG with accepted results and a blocked successor", async () => {
+    const options = {
+      llmProvider: "mock",
+      embedProvider: "simple",
+      inputStructuring: "off",
+      dataDir: makeDir("map"),
+      enableTaskPool: true,
+    } as const;
+    const agent = await assembleDesktopAgent(options);
+    const llm = new MockLlmClient();
+    const chat = vi
+      .spyOn(llm, "chat")
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          goal: "选型",
+          steps: [
+            { title: "定义容量", acceptance: "列出容量", verification: "text", dependencies: [] },
+            {
+              title: "确定机型",
+              acceptance: "满足容量",
+              blockedIf: "缺报价",
+              verification: "text",
+              dependencies: [1],
+            },
+            { title: "排序", acceptance: "按报价排序", verification: "text", dependencies: [2] },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        'FINAL: {"id":"s1","status":"completed","evidence":"容量 1 TB","answer":"1 TB"}',
+      )
+      .mockResolvedValueOnce('FINAL: {"id":"s2","status":"blocked","evidence":"缺报价"}');
+    try {
+      const result = await agent.run("先规划再执行，确定设备采购方案", { llm });
+      expect(result.metrics.mapBlocked).toBe(1);
+      expect(chat).toHaveBeenCalledTimes(3);
+    } finally {
+      await agent.close();
+    }
+    const reopened = await assembleDesktopAgent(options);
+    try {
+      const [run] = await reopened.taskPoolCheckpoints();
+      expect(run?.status).toBe("failed");
+      expect(run?.graph.nodes[1]).toMatchObject({ deps: ["s1"], params: { blockedIf: "缺报价" } });
+      expect(run?.nodes[0]?.result).toMatchObject({
+        finalAnswer: "1 TB",
+        metrics: { mapAccepted: 1 },
+      });
+      expect(run?.nodes[2]?.attempt).toBe(0);
+      expect(await reopened.resumeTaskRun(run!.runId)).toBeUndefined();
+    } finally {
+      await reopened.close();
+    }
+  });
   it("safely cancels an interrupted TaskPool run during startup by default", async () => {
     const dir = makeDir("taskpool-cancel");
     const dbPath = join(dir, "taskpool.sqlite");

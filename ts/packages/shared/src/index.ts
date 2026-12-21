@@ -25,5 +25,6 @@ export * from "./product-behavior.js";
 export * from "./capability-matrix.js";
 export * from "./trait-scenarios.js";
 export * from "./trait-eval.js";
+export * from "./intj-eval.js";
 
 export const __sharedPlaceholder = true;

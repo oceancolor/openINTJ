@@ -4,6 +4,7 @@ import type { EmbeddingProvider, HookBus } from "@openintj/core";
 import {
   assertEmbeddingFingerprint,
   canonicalEmbeddingFingerprint,
+  embeddingFingerprintFor,
   readEmbeddingFingerprint,
   writeEmbeddingFingerprint,
 } from "./embedding-fingerprint.js";
@@ -21,16 +22,10 @@ export interface PreparedEmbed {
 /** 解析 embedder 并生成指纹（装配前调用）。 */
 export const prepareEmbedder = async (opts: ResolveEmbedOpts = {}): Promise<PreparedEmbed> => {
   const resolved = await resolveEmbedder(opts);
-  const fingerprint: EmbeddingFingerprint = {
-    schemaVersion: 1,
-    provider: resolved.status.provider,
-    model: resolved.status.model,
-    dimension: resolved.dimension,
-  };
   return {
     embedder: resolved.embedder,
     dimension: resolved.dimension,
-    fingerprint,
+    fingerprint: embeddingFingerprintFor(resolved),
     status: resolved.status,
   };
 };

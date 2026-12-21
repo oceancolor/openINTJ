@@ -36,7 +36,6 @@ import {
   type SlashCommandRegistry,
   TaoLoop,
   TaskType,
-  type TaskTypeType,
   attachProductTraitSignals,
   createAgentHandle,
   createBuiltinSlashCommands,
@@ -65,6 +64,7 @@ import {
   type LlmProviderId,
   type ModelRuntime,
   type ModelRuntimeStatus,
+  parseEmbedProvider,
   resolveLlmClientSync,
   resolveModelRuntime,
   validateEmbeddingFingerprintForDataDir,
@@ -110,8 +110,8 @@ import {
   createFixtureWriter,
   createLlmWriter,
   createPersistentMemoryStore,
-  fragmentsToRanked,
   hashEvidenceText,
+  hybridContextCandidates,
   scopeFromContextTags,
 } from "@openintj/plane-memory";
 import { ProfileService } from "@openintj/profile";
@@ -329,6 +329,13 @@ type CliMemoryBundle = {
   enqueueShadowTurn?: (userText: string, tags: readonly string[]) => void;
 };
 
+// All commands opening one data directory must agree on its embedding space.
+// Keep the offline default for management commands when no provider was set.
+export const cliEmbedProvider = (fallback: EmbedProviderId): EmbedProviderId =>
+  process.env["EMBEDDING_PROVIDER"] || process.env["EMBED_PROVIDER"]
+    ? parseEmbedProvider(process.env)
+    : fallback;
+
 const resolveCliPersistence = (opts: AgentOptions): { mode: PersistenceMode; dataDir?: string } => {
   const explicitMode = opts.persistenceMode;
   const dataDir = opts.dataDir ?? process.env["OPENINTJ_DATA_DIR"];
@@ -483,22 +490,12 @@ const buildAgentCore = (
   hybridIndex.subscribe(hooks);
 
   const loopHybrid = process.env["OPENINTJ_LOOP_HYBRID"] === "1";
-  const candidateRetrieve = loopHybrid
-    ? async (query: string, ro: { topK?: number; taskType?: TaskTypeType }) => {
-        const e = memory.store.embedder.embed(query);
-        const qVec = e instanceof Promise ? await e : e;
-        const hits = hybridIndex.search(query, qVec, { topK: ro.topK ?? 6 });
-        return fragmentsToRanked(
-          memory.store,
-          hits.map((h) => ({ id: h.doc.id, score: h.score })),
-          ro.taskType ? { taskType: ro.taskType } : {},
-        );
-      }
-    : undefined;
   const contextEngine = new ContextEngine({
     store: memory.store,
     hooks,
-    ...(candidateRetrieve ? { candidateRetrieve } : {}),
+    ...(loopHybrid
+      ? { candidateRetrieve: hybridContextCandidates(memory.store, hybridIndex) }
+      : {}),
   });
 
   const toolHub = new ToolHub({ hooks, gate: createToolCallGate(governance) });

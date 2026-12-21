@@ -7,6 +7,7 @@ import {
   type TaskTypeType,
   cosineSimilarity,
   decayImportance,
+  embedRetrievalQuery,
   tokenizeLexical,
 } from "@openintj/core";
 import { type MemoryScope, isFragmentVisibleToScope } from "./scope.js";
@@ -21,6 +22,8 @@ export interface RetrieveOptions {
   queryEmbedding?: readonly number[];
   /** RFC-021 F04: fail-closed scope eligibility, applied before topK. */
   scope?: MemoryScope;
+  /** Applied before ranking limits; public searches keep their full ranking by default. */
+  accept?: (fragment: MemoryFragment, cosine: number) => boolean;
 }
 
 export interface RankedMemory {
@@ -65,7 +68,7 @@ export class MemoryRetriever {
     if (opts.queryEmbedding !== undefined) {
       qEmb = [...opts.queryEmbedding];
     } else {
-      const r = this.embedder.embed(query);
+      const r = embedRetrievalQuery(this.embedder, query);
       if (r instanceof Promise) {
         // sync API；调用方应 retrieveAsync 或预提供 queryEmbedding
         throw new Error(
@@ -95,6 +98,7 @@ export class MemoryRetriever {
       if (decayed < minImportance) continue;
 
       const relevance = cosineSimilarity(qEmb, fragment.embedding);
+      if (opts.accept && !opts.accept(fragment, relevance)) continue;
       const contentWords = new Set(tokenizeLexical(fragment.content));
       let overlap = 0;
       for (const w of qKeywords) if (contentWords.has(w)) overlap++;
@@ -133,7 +137,7 @@ export class MemoryRetriever {
     if (opts.queryEmbedding !== undefined) {
       return this.retrieve(query, opts);
     }
-    const qEmb = await Promise.resolve(this.embedder.embed(query));
+    const qEmb = await embedRetrievalQuery(this.embedder, query);
     return this.retrieve(query, { ...opts, queryEmbedding: qEmb });
   }
 }

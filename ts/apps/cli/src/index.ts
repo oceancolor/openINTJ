@@ -3,13 +3,14 @@ import type { EmbedProviderId } from "@openintj/model-runtime";
 import { loadOpenintjEnv } from "@openintj/shared";
 import { Command } from "commander";
 import kleur from "kleur";
-import { type LlmProvider, assembleAgentAsync } from "./agent.js";
+import { type LlmProvider, assembleAgentAsync, cliEmbedProvider } from "./agent.js";
+import { registerIntjEval } from "./intj-eval-command.js";
 import { registerMcpCommands } from "./mcp-command.js";
 import { parseProductBehaviorCohort } from "./product-behavior-option.js";
 
 // CLI 是开发者直接调用的入口，最常忘记 export $env:HUNYUAN_API_KEY；
 // 把 .env / .env.local 自动注入（不覆盖 shell env），让 cp .env.example .env 真正生效。
-loadOpenintjEnv({ logPrefix: "[openintj cli env]" });
+if (process.argv[2] !== "eval-intj") loadOpenintjEnv({ logPrefix: "[openintj cli env]" });
 
 const program = new Command();
 program
@@ -30,7 +31,7 @@ program
   .option(
     "--embedding-provider <provider>",
     "Embedding 提供方: auto | simple | ollama | xenova | mock",
-    "auto",
+    cliEmbedProvider("auto"),
   )
   .option("-i, --max-iter <n>", "TAO 宏循环最大轮数", (v: string) => Number.parseInt(v, 10), 1)
   .option("--show-trajectory", "打印完整 trajectory（用于调试）", false)
@@ -157,7 +158,7 @@ program
   .option(
     "--embedding-provider <provider>",
     "Embedding 提供方: auto | simple | ollama | xenova | mock",
-    "auto",
+    cliEmbedProvider("auto"),
   )
   .option("--task-pool", "显示 TaskPool 激活状态（自动启用 classifier）", false)
   .option(
@@ -218,7 +219,10 @@ memory
   .command("status")
   .description("canonical / epoch / 候选计数")
   .action(async () => {
-    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    const agent = await assembleAgentAsync({
+      llmProvider: "mock",
+      embedProvider: cliEmbedProvider("mock"),
+    });
     if (!agent.persistentStore?.canonical) {
       process.stderr.write(
         kleur.yellow(
@@ -238,7 +242,10 @@ memory
   .option("--limit <n>", "上限", (v) => Number.parseInt(v, 10), 50)
   .action(async (rawOpts: unknown) => {
     const opts = rawOpts as { limit: number };
-    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    const agent = await assembleAgentAsync({
+      llmProvider: "mock",
+      embedProvider: cliEmbedProvider("mock"),
+    });
     if (!agent.persistentStore?.canonical) {
       process.stderr.write(kleur.yellow("canonical 未启用（需 OPENINTJ_DATA_DIR）。\n"));
       process.exitCode = 2;
@@ -255,7 +262,10 @@ memory
   .description("批准候选（晋升生效）")
   .argument("<id>", "candidate id")
   .action(async (id: string) => {
-    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    const agent = await assembleAgentAsync({
+      llmProvider: "mock",
+      embedProvider: cliEmbedProvider("mock"),
+    });
     if (!agent.persistentStore?.canonical) {
       process.stderr.write(kleur.yellow("canonical 未启用（需 OPENINTJ_DATA_DIR）。\n"));
       process.exitCode = 2;
@@ -277,7 +287,10 @@ memory
   .description("拒绝候选（dismiss）")
   .argument("<id>", "candidate id")
   .action(async (id: string) => {
-    const agent = await assembleAgentAsync({ llmProvider: "mock", embedProvider: "mock" });
+    const agent = await assembleAgentAsync({
+      llmProvider: "mock",
+      embedProvider: cliEmbedProvider("mock"),
+    });
     if (!agent.persistentStore?.canonical) {
       process.stderr.write(kleur.yellow("canonical 未启用（需 OPENINTJ_DATA_DIR）。\n"));
       process.exitCode = 2;
@@ -418,6 +431,7 @@ async function importServe(): Promise<{
   }
 }
 
+registerIntjEval(program);
 registerMcpCommands(program);
 
 program.parseAsync().catch((err) => {

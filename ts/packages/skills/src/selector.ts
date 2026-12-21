@@ -3,15 +3,11 @@ import {
   type TaskTypeType,
   canonicalToolNames,
   cosineSimilarity,
+  embedRetrievalQuery,
   estimateTokens,
 } from "@openintj/core";
 import type { SkillRegistry } from "./registry.js";
 import type { SelectedSkill } from "./types.js";
-
-const embed = async (e: EmbeddingProvider, text: string): Promise<number[]> => {
-  const r = e.embed(text);
-  return r instanceof Promise ? await r : r;
-};
 
 export interface SkillSelectOpts {
   /** 本轮任务类型（命中技能 taskTypes 时加成）。 */
@@ -74,7 +70,7 @@ export class SkillSelector {
   async select(query: string, opts: SkillSelectOpts = {}): Promise<SelectedSkill[]> {
     const skills = this.registry.list();
     if (skills.length === 0 || query.trim().length === 0) return [];
-    const qVec = await embed(this.embedder, query);
+    const qVec = await embedRetrievalQuery(this.embedder, query);
     const qLower = query.toLowerCase();
 
     const scored: SelectedSkill[] = [];

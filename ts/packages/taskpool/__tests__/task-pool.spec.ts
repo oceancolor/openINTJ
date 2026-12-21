@@ -119,6 +119,41 @@ describe("TaskPool MVD", () => {
     expect(events).toEqual(["ready", "retry", "ready", "retry", "ready"]);
   });
 
+  it("keeps ownership during backoff when a sibling wakes the scheduler", async () => {
+    const hooks = new HookBus();
+    let releaseSibling!: () => void;
+    const readyToRetry = new Promise<void>((resolve) => {
+      releaseSibling = resolve;
+    });
+    hooks.on("taskpool.task.ready", ({ payload }) => {
+      if (payload.taskId === "a" && payload.attempt === 2) releaseSibling();
+    });
+    const attempts: number[] = [];
+    const result = await new TaskPool({
+      hooks,
+      maxConcurrency: 2,
+      retry: { maxRetries: 1, initialBackoffMs: 10 },
+    }).submitRun(
+      {
+        planId: "concurrent-retry",
+        goalIntent: "test",
+        nodes: [
+          { id: "a", deps: [], action: "x", description: "a" },
+          { id: "b", deps: [], action: "x", description: "b" },
+        ],
+      },
+      async (node, ctx) => {
+        if (node.id === "b") return readyToRetry;
+        attempts.push(ctx.attempt);
+        if (ctx.attempt === 1) throw new Error("transient");
+        // Keep the second attempt in flight past the original backoff.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      },
+    );
+    expect(result.status).toBe("completed");
+    expect(attempts).toEqual([1, 2]);
+  });
+
   it("distinguishes timeout and cancellation and cascades descendants", async () => {
     const timeout = await new TaskPool({ taskTimeoutMs: 5 }).submitRun(
       {
@@ -155,6 +190,79 @@ describe("TaskPool MVD", () => {
     const cancelled = await handle.result;
     expect(cancelled.status).toBe("cancelled");
     expect(cancelled.states.get("b")).toBe("cancelled");
+  });
+
+  it.each(["pre-aborted", "taskpool.task.ready", "taskpool.task.start"] as const)(
+    "settles cancellation at %s without starting a worker",
+    async (when) => {
+      const hooks = new HookBus();
+      const stop = new AbortController();
+      if (when === "pre-aborted") stop.abort();
+      else hooks.on(when, () => stop.abort());
+      const store = new MemoryTaskStore();
+      let calls = 0;
+      const result = await new TaskPool({ hooks, store, maxConcurrency: 1 }).submitRun(
+        {
+          planId: "before-dispatch",
+          goalIntent: "test",
+          nodes: [
+            { id: "a", deps: [], action: "x", description: "a" },
+            { id: "b", deps: [], action: "x", description: "b" },
+            { id: "c", deps: ["a"], action: "x", description: "c" },
+          ],
+        },
+        async () => ++calls,
+        { signal: stop.signal },
+      );
+      expect(calls).toBe(0);
+      expect(result.status).toBe("cancelled");
+      expect([...result.states.values()]).toEqual(["cancelled", "cancelled", "cancelled"]);
+      expect(result.results.size).toBe(0);
+      expect((await store.loadRun(result.runId))?.status).toBe("cancelled");
+    },
+    1500,
+  );
+
+  it("can cancel a retry from its ready hook without dispatching again", async () => {
+    const hooks = new HookBus();
+    const stop = new AbortController();
+    hooks.on("taskpool.task.ready", ({ payload }) => {
+      if (payload.attempt === 2) stop.abort();
+    });
+    let calls = 0;
+    const result = await new TaskPool({ hooks, retry: { maxRetries: 1 } }).submitRun(
+      {
+        planId: "cancel-retry",
+        goalIntent: "test",
+        nodes: [{ id: "a", deps: [], action: "x", description: "x" }],
+      },
+      async () => {
+        calls++;
+        throw new Error("transient");
+      },
+      { signal: stop.signal },
+    );
+    expect(calls).toBe(1);
+    expect(result.status).toBe("cancelled");
+    expect(result.states.get("a")).toBe("cancelled");
+  });
+
+  it("subscribes before a worker can synchronously cancel the run", async () => {
+    const stop = new AbortController();
+    const result = await new TaskPool({ taskTimeoutMs: 500 }).submitRun(
+      {
+        planId: "worker-cancel",
+        goalIntent: "test",
+        nodes: [{ id: "a", deps: [], action: "x", description: "x" }],
+      },
+      async () => {
+        stop.abort();
+        return "too late";
+      },
+      { signal: stop.signal },
+    );
+    expect(result.states.get("a")).toBe("cancelled");
+    expect(result.results.size).toBe(0);
   });
 
   it("propagates TaskPool cancellation into an in-flight ReAct LLM call", async () => {

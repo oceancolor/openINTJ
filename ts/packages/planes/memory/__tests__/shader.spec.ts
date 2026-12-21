@@ -280,7 +280,9 @@ describe("ContextEngine.build", () => {
       taskType: TaskType.GENERAL_CHAT,
       systemPrompt: "你是一个助手",
     });
-    expect(win.memoryFragments.length).toBeGreaterThan(0);
+    expect(win.memoryFragments.map((fragment) => fragment.content)).toEqual([
+      "用户家里养了一只橘猫",
+    ]);
     expect(win.systemPrompt).toContain("[记忆参考]");
     expect(win.messages).toHaveLength(1); // user query only
     expect(win.messages[0]!.role).toBe("user");
@@ -293,7 +295,7 @@ describe("ContextEngine.build", () => {
     hooks.on("event.CONTEXT_COMPACTED", compacted);
     const store = new MemoryStore();
     for (let i = 0; i < 5; i++) {
-      store.addShortTerm(`memory ${i} ${"x".repeat(100)}`, {
+      store.addShortTerm(`记忆 ${i} ${"x".repeat(100)}`, {
         importance: 0.9,
       });
     }

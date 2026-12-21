@@ -11,8 +11,13 @@ export interface EmbeddingProvider {
   readonly name: string;
   readonly dimension: number;
   embed(text: string): number[] | Promise<number[]>;
+  /** Asymmetric retrieval models encode queries differently from indexed text. */
+  embedQuery?(text: string): number[] | Promise<number[]>;
   embedBatch(texts: readonly string[]): number[][] | Promise<number[][]>;
 }
+
+export const embedRetrievalQuery = (provider: EmbeddingProvider, text: string) =>
+  provider.embedQuery ? provider.embedQuery(text) : provider.embed(text);
 
 const computeSimpleEmbedding = (text: string, dim: number): number[] => {
   const h = createHash("sha256").update(text, "utf8").digest("hex");

@@ -89,6 +89,8 @@ export interface ResolvedEmbed {
   embedder: EmbeddingProvider;
   status: EmbedRuntimeStatus;
   dimension: number;
+  /** Persistence identity when vector format or legacy compatibility differs from the model name. */
+  fingerprintModel?: string;
 }
 
 /** 持久化向量空间的身份指纹（provider + model + dimension）。 */

@@ -7,7 +7,7 @@
  *  - 全异步：兼容 sync（simple）与 async（xenova/ollama）embedder；维度自动探测。
  *  - 纯函数式产出 {@link BenchmarkResult}，调用方决定打印 / 断言 / 对比。
  */
-import { type EmbeddingProvider, cosineSimilarity } from "@openintj/core";
+import { type EmbeddingProvider, cosineSimilarity, embedRetrievalQuery } from "@openintj/core";
 import { MemoryRetriever } from "../retriever.js";
 import { MemoryStore } from "../store.js";
 import { type EvalCase, type EvalSummary, evaluateRanker } from "./retrieval-metrics.js";
@@ -119,7 +119,7 @@ export const benchmarkEmbedderCosine = async (
 
   const rankingByQuery = new Map<string, string[]>();
   for (const q of BENCHMARK_QUERIES) {
-    const qVec = await embed(q.query);
+    const qVec = await embedRetrievalQuery(embedder, q.query);
     const ranked = BENCHMARK_CORPUS.map((doc) => ({
       id: doc.id,
       score: cosineSimilarity(qVec, docVecs.get(doc.id) as number[]),

@@ -17,6 +17,11 @@ describe("Product Behavior contract", () => {
     expect(Object.values(ProductTrait)).toHaveLength(8);
     expect(prompt.match(/^\d+\./gm) ?? []).toHaveLength(8);
     expect(prompt).toContain("排序、转换、计算");
+    expect(prompt).toContain("区分事实与假设");
+    expect(prompt).toContain("检验因果和长期影响");
+    expect(prompt).toContain("指出后果和替代方案");
+    expect(prompt).toContain("独立核查用户断言");
+    expect(prompt).toContain("拒绝越权或破坏性操作");
     expect(prompt).toContain("不得混入 Thought、Action、Action-Input 或 FINAL");
     expect(prompt).not.toContain("你是 INTJ");
   });

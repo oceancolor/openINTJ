@@ -13,6 +13,7 @@ import {
   AppConfigPatchSchema,
   ApprovalDecideRequestSchema,
   ChatRequestSchema,
+  type ChatResponse,
   CommandsInvokeRequestSchema,
   DEFAULT_MODEL_PROFILES,
   DormantListRequestSchema,
@@ -58,6 +59,7 @@ import type { ConfigService } from "./config-store.js";
 import type { CredentialStore } from "./credential-store.js";
 import { serializePlanForClient } from "./explicit-plan.js";
 import type { ModelRegistry } from "./model-registry.js";
+import { MAP_TRACE_PREFIX, requestsPlanOnly } from "./task-map.js";
 import type { WorkbenchStore } from "./workbench-store.js";
 import {
   listWorkspaceEntries,
@@ -860,6 +862,7 @@ export const registerIpcHandlers = (
         selected &&
         result.inputStructure?.action !== "clarify" &&
         result.status !== "timeout" &&
+        !requestsPlanOnly(parsed.data.query) &&
         requestsFileArtifact(parsed.data.query) &&
         !hasSuccessfulFileWrite(result.trajectory) &&
         !result.metrics?.imageGenerated &&
@@ -918,20 +921,34 @@ export const registerIpcHandlers = (
       const modelStatus = selectedLlm?.getStatus();
       const context = agent.status().context;
       const artifacts = artifactsFromAnswer(finalAnswer);
-      // R1：回读本轮 plan.created 事件透传渲染层（单一事实源 = journal）。
-      let planPayload: ReturnType<typeof serializePlanForClient> | undefined;
+      // 只合并本轮最后一次规划之后的验收记录，避免复用旧图的同名节点。
+      let planPayload: ChatResponse["plan"];
       const planTurnId = journalCtx?.turnId;
       if (selected && deps.workbench && planTurnId) {
         try {
-          const ev = deps.workbench
+          const events = deps.workbench
             .listJournal(selected.conversation.id)
-            .find((e) => e.type === "plan.created" && e.turnId === planTurnId);
-          if (ev && ev.type === "plan.created") {
-            planPayload = serializePlanForClient({
-              goal: ev.goal,
-              source: ev.source,
-              steps: ev.steps,
-            });
+            .filter((event) => event.turnId === planTurnId)
+            .reverse();
+          const ev = events.find((event) => event.type === "plan.created");
+          if (ev?.type === "plan.created") {
+            const plan = serializePlanForClient(ev);
+            planPayload = {
+              ...plan,
+              steps: plan.steps.map((step) => {
+                const last = events.find(
+                  (e) => e.seq > ev.seq && e.type === "plan.step" && e.stepId === step.id,
+                );
+                if (ev.advisoryOnly || last?.type !== "plan.step") return step;
+                const { status, accepted, detail } = last;
+                // 不向渲染层转发工具回执或原始模型 JSON。
+                const reason =
+                  status !== "completed" && !/[{}]|\[|```/.test(detail)
+                    ? detail.trim().replace(/\s+/gu, " ").slice(0, 100)
+                    : "";
+                return { ...step, status, accepted, ...(reason ? { detail: reason } : {}) };
+              }),
+            };
           }
         } catch {
           planPayload = undefined;
@@ -1448,7 +1465,12 @@ export const registerIpcHandlers = (
       ),
     );
     offs.push(
-      agent.hooks.on("event.ASSISTANT_DELTA", (ctx) => send(IPC.EVT_ASSISTANT_DELTA, ctx.payload)),
+      agent.hooks.on("event.ASSISTANT_DELTA", (ctx) => {
+        // Node receipts are private to the map. Only the assembled response
+        // should replace the chat placeholder.
+        if (!ctx.payload.traceId.startsWith(MAP_TRACE_PREFIX))
+          send(IPC.EVT_ASSISTANT_DELTA, ctx.payload);
+      }),
     );
     offs.push(
       agent.hooks.on("event.APPROVAL_REQUESTED", (ctx) =>

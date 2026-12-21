@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { ControlPlane, GoalParser, Planner } from "@openintj/plane-control";
 import { enforceProductBehaviorAnswer } from "@openintj/shared";
 import { afterAll, describe, expect, it } from "vitest";
+import { withHttpFixture } from "../../../test-support/http-fixture.js";
 import { mimeForPath, previewKindForPath } from "../../desktop/src/shared/workspace-view.js";
 import { assembleAgent } from "../src/agent.js";
 
@@ -145,12 +146,11 @@ describe("P1 case 实测验证", () => {
     expect(chained.success).toBe(false);
     expect(chained.error).toMatch(/链式|元字符/);
 
-    const http = await agent.execution.toolHub.call("http_request", {
-      url: "https://example.com",
-      method: "GET",
-    });
+    const http = await withHttpFixture((url) =>
+      agent.execution.toolHub.call("http_request", { url, method: "GET" }),
+    );
     expect(http.success).toBe(true);
-    expect((http.output as { status: number }).status).toBe(200);
+    expect(http.output).toMatchObject({ status: 200, body: "example response" });
 
     // 写一段会失败的脚本 → 跑 → 改 → 再跑
     await agent.execution.toolHub.call("write_file", {

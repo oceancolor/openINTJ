@@ -31,7 +31,6 @@ import {
   type SlashCommandRegistry,
   TaoLoop,
   TaskType,
-  type TaskTypeType,
   attachProductTraitSignals,
   createAgentHandle,
   createBuiltinSlashCommands,
@@ -101,7 +100,6 @@ import {
 import {
   ContextEngine,
   MemoryPlane,
-  type MemoryScope,
   type PersistenceMode,
   type PersistentMemoryStore,
   ShadowWriterPipeline,
@@ -111,9 +109,8 @@ import {
   createFixtureWriter,
   createLlmWriter,
   createPersistentMemoryStore,
-  fragmentsToRanked,
   hashEvidenceText,
-  isFragmentVisibleToScope,
+  hybridContextCandidates,
   scopeFromContextTags,
 } from "@openintj/plane-memory";
 import { InMemoryProfileStore, JsonProfileStore, ProfileService } from "@openintj/profile";
@@ -774,34 +771,12 @@ export const assembleServerAgent = async (opts: ServerAgentOpts = {}): Promise<S
   const control = new ControlPlane();
   // A1.3 opt-in：OPENINTJ_LOOP_HYBRID=1 时主循环检索改走 session 级增量 HybridRetriever。
   const loopHybrid = process.env["OPENINTJ_LOOP_HYBRID"] === "1";
-  const candidateRetrieve = loopHybrid
-    ? async (
-        query: string,
-        ro: { topK?: number; taskType?: TaskTypeType; scope?: MemoryScope },
-      ) => {
-        const e = persistentStore.embedder.embed(query);
-        const qVec = e instanceof Promise ? await e : e;
-        const hits = hybridIndex.search(query, qVec, {
-          topK: ro.topK ?? 6,
-          // F04.3：scope 在召回前过滤，不让不可见候选占 topK 槽位。
-          ...(ro.scope
-            ? {
-                filter: (h: { doc: { metadata: { taskTags: readonly string[] } } }) =>
-                  isFragmentVisibleToScope({ taskTags: h.doc.metadata.taskTags }, ro.scope!),
-              }
-            : {}),
-        });
-        return fragmentsToRanked(
-          persistentStore,
-          hits.map((h) => ({ id: h.doc.id, score: h.score })),
-          ro.taskType ? { taskType: ro.taskType } : {},
-        );
-      }
-    : undefined;
   const contextEngine = new ContextEngine({
     store: persistentStore,
     hooks,
-    ...(candidateRetrieve ? { candidateRetrieve } : {}),
+    ...(loopHybrid
+      ? { candidateRetrieve: hybridContextCandidates(persistentStore, hybridIndex) }
+      : {}),
   });
   // gate：每次工具调用前跑治理平面（策略黑名单 + 工具配额），拒绝即 success:false + 审计（RFC-004 §8）。
   const toolHub = new ToolHub({ hooks, gate: createToolCallGate(governance) });

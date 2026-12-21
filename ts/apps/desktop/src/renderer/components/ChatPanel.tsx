@@ -246,7 +246,11 @@ export const ChatPanel: React.FC<{
                 <div key={i} className="flex justify-center">
                   <div
                     data-message-kind={m.messageKind ?? "message"}
-                    className="rounded-full bg-inset px-3 py-1 text-[11px] text-muted"
+                    className={
+                      m.content.includes("\n")
+                        ? "w-full whitespace-pre-wrap break-words rounded-xl bg-inset px-4 py-3 text-xs leading-5 text-muted"
+                        : "rounded-full bg-inset px-3 py-1 text-[11px] text-muted"
+                    }
                   >
                     {m.messageKind !== "clarification" && (
                       <MessageBody content={m.content} onOpenPath={onOpenWorkspacePath} />

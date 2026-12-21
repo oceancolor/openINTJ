@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { withHttpFixture } from "../../../../test-support/http-fixture.js";
 import { createDevTools } from "../src/dev-tools.js";
 import { ToolHub } from "../src/tool-hub.js";
 
@@ -24,13 +25,8 @@ afterAll(() => {
 describe("createDevTools", () => {
   it("http_request GET 返回 status/body", async () => {
     const tools = createDevTools({ root: makeRoot() });
-    const r = (await tools.httpRequest({
-      url: "https://example.com",
-      method: "GET",
-    })) as { status: number; body: string; ok: boolean };
-    expect(r.status).toBe(200);
-    expect(r.body.toLowerCase()).toContain("example");
-    expect(r.ok).toBe(true);
+    const r = await withHttpFixture(async (url) => tools.httpRequest({ url, method: "GET" }));
+    expect(r).toMatchObject({ status: 200, body: "example response", ok: true });
   });
 
   it("http_request 拒绝非 http(s)", async () => {

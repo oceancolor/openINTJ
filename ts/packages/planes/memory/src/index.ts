@@ -8,6 +8,7 @@ export * from "./shader/geometry.js";
 export * from "./shader/fragment.js";
 export * from "./shader/pipeline.js";
 export * from "./context-engine.js";
+export { hybridContextCandidates } from "./context-retrieval.js";
 export * from "./persistent-store.js";
 export * from "./canonical.js";
 export * from "./validity.js";

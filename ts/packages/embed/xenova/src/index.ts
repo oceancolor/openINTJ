@@ -1,12 +1,14 @@
 import type { EmbeddingProvider } from "@openintj/core";
 import { z } from "zod";
 
+const DEFAULT_MODEL = "Xenova/all-MiniLM-L6-v2";
+
 export const XenovaEmbedderConfigSchema = z.object({
   /**
-   * 模型 ID（HuggingFace 格式）。默认 sentence-transformers/all-MiniLM-L6-v2 (384 维)。
+   * 模型 ID（HuggingFace 格式）。默认 Xenova/all-MiniLM-L6-v2 (384 维)。
    * 可选：Xenova/bge-small-en-v1.5 (384), Xenova/multilingual-e5-small (384)
    */
-  model: z.string().default("Xenova/all-MiniLM-L6-v2"),
+  model: z.string().default(DEFAULT_MODEL),
   /** 平均池化（推荐 mean）或取 CLS。 */
   pooling: z.enum(["mean", "cls"]).default("mean"),
   /** 是否对输出做 L2 归一化（推荐 true，方便 cosineSimilarity）。 */
@@ -22,8 +24,11 @@ type FeatureExtractionPipeline = (
 ) => Promise<{ data: Float32Array | number[]; dims: number[] }>;
 
 interface XenovaModule {
-  pipeline: (task: string, model: string) => Promise<FeatureExtractionPipeline>;
-  env?: { cacheDir?: string };
+  pipeline: (
+    task: string,
+    model: string,
+    options?: { cache_dir: string },
+  ) => Promise<FeatureExtractionPipeline>;
 }
 
 /**
@@ -44,12 +49,25 @@ interface XenovaModule {
 export class XenovaEmbedder implements EmbeddingProvider {
   readonly name: string;
   readonly config: XenovaEmbedderConfig;
+  readonly fingerprintModel: string;
+  private readonly usesE5Prefixes: boolean;
   private _dimension = 0;
   private pipelinePromise?: Promise<FeatureExtractionPipeline>;
 
   constructor(config: Partial<XenovaEmbedderConfig> = {}) {
     this.config = XenovaEmbedderConfigSchema.parse(config);
-    this.name = `xenova:${this.config.model}`;
+    const { model, pooling, normalize } = this.config;
+    this.name = `xenova:${model}`;
+    // Instruction-tuned E5 checkpoints use a caller-supplied task instruction.
+    this.usesE5Prefixes = /^multilingual-e5-(?:small|base|large)$/i.test(
+      model.split(/[\\/]/).at(-1) ?? "",
+    );
+    // The original runtime stored "xenova" as the model for default MiniLM.
+    // Cache location does not change embeddings, but pooling and normalization do.
+    this.fingerprintModel =
+      model === DEFAULT_MODEL && pooling === "mean" && normalize
+        ? "xenova"
+        : `${model}|pooling=${pooling}|normalize=${normalize}|prefix=${this.usesE5Prefixes ? "e5-v1" : "none"}`;
   }
 
   get dimension(): number {
@@ -66,10 +84,11 @@ export class XenovaEmbedder implements EmbeddingProvider {
             }`,
           );
         })) as XenovaModule;
-        if (this.config.cacheDir && mod.env) {
-          mod.env.cacheDir = this.config.cacheDir;
-        }
-        return mod.pipeline("feature-extraction", this.config.model);
+        return mod.pipeline(
+          "feature-extraction",
+          this.config.model,
+          this.config.cacheDir ? { cache_dir: this.config.cacheDir } : undefined,
+        );
       })();
     }
     return this.pipelinePromise;
@@ -79,7 +98,16 @@ export class XenovaEmbedder implements EmbeddingProvider {
     await this.getPipeline();
   }
 
-  async embed(text: string): Promise<number[]> {
+  embed(text: string): Promise<number[]> {
+    return this.embedText(this.usesE5Prefixes ? `passage: ${text}` : text);
+  }
+
+  /** Search query encoding. Symmetric matching can use embed on both sides. */
+  embedQuery(text: string): Promise<number[]> {
+    return this.embedText(this.usesE5Prefixes ? `query: ${text}` : text);
+  }
+
+  private async embedText(text: string): Promise<number[]> {
     const pipe = await this.getPipeline();
     const result = await pipe(text, {
       pooling: this.config.pooling,
@@ -91,16 +119,9 @@ export class XenovaEmbedder implements EmbeddingProvider {
   }
 
   async embedBatch(texts: readonly string[]): Promise<number[][]> {
-    const pipe = await this.getPipeline();
     const out: number[][] = [];
-    for (const t of texts) {
-      const r = await pipe(t, {
-        pooling: this.config.pooling,
-        normalize: this.config.normalize,
-      });
-      const arr = Array.from(r.data);
-      if (this._dimension === 0) this._dimension = arr.length;
-      out.push(arr);
+    for (const text of texts) {
+      out.push(await this.embed(text));
     }
     return out;
   }
@@ -110,7 +131,8 @@ export const loadXenovaEmbedderConfigFromEnv = (
   env: Record<string, string | undefined> = process.env,
 ): XenovaEmbedderConfig => {
   const cfg: Partial<XenovaEmbedderConfig> = {};
-  if (env.XENOVA_MODEL) cfg.model = env.XENOVA_MODEL;
+  const model = env.XENOVA_MODEL?.trim();
+  if (model) cfg.model = model;
   if (env.XENOVA_POOLING === "mean" || env.XENOVA_POOLING === "cls") {
     cfg.pooling = env.XENOVA_POOLING;
   }

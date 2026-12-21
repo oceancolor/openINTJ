@@ -437,7 +437,9 @@ export class TaskPool {
     const results = new Map(initialResults);
     const errors = new Map(initialErrors);
     const createdAt = suppliedCreatedAt ?? Date.now();
-    let active = 0;
+    // A retry stays owned by its worker even while its persisted state is
+    // "ready". Another node finishing must not dispatch it a second time.
+    const active = new Set<string>();
     let wake: (() => void) | undefined;
     let persistChain = Promise.resolve();
     const notify = (): void => {
@@ -494,7 +496,7 @@ export class TaskPool {
       }
     };
     const executeNode = async (node: TaskGraphNode): Promise<void> => {
-      active++;
+      active.add(node.id);
       try {
         while (!controller.signal.aborted) {
           const attempt = attempts.get(node.id)! + 1;
@@ -519,15 +521,10 @@ export class TaskPool {
             taskController.abort(new TaskTimeoutError(`${node.id} timeout after ${timeoutMs}ms`));
           }, timeoutMs);
           try {
+            // A start hook or a slow durable transition may have cancelled this
+            // run before the child controller subscribed. Abort isn't replayed.
+            controller.signal.throwIfAborted();
             const out = await Promise.race([
-              worker(node, {
-                runId: id,
-                goalInput: graph.goalInput ?? graph.goalIntent,
-                traceId: workerTraceId,
-                shared,
-                signal: taskController.signal,
-                attempt,
-              }),
               new Promise<never>((_, reject) => {
                 taskController.signal.addEventListener(
                   "abort",
@@ -539,6 +536,14 @@ export class TaskPool {
                     ),
                   { once: true },
                 );
+              }),
+              worker(node, {
+                runId: id,
+                goalInput: graph.goalInput ?? graph.goalIntent,
+                traceId: workerTraceId,
+                shared,
+                signal: taskController.signal,
+                attempt,
               }),
             ]);
             results.set(node.id, out);
@@ -608,7 +613,13 @@ export class TaskPool {
                 taskId: node.id,
                 attempt: attempt + 1,
               });
-              await wait(delayMs, controller.signal);
+              try {
+                await wait(delayMs, controller.signal);
+              } catch (error) {
+                // The scheduler cancels ready nodes, including a pending retry.
+                if (controller.signal.aborted) return;
+                throw error;
+              }
               continue;
             }
             errors.set(node.id, error);
@@ -629,7 +640,7 @@ export class TaskPool {
           }
         }
       } finally {
-        active--;
+        active.delete(node.id);
         notify();
       }
     };
@@ -680,6 +691,7 @@ export class TaskPool {
           node.deps.every((dep) => states.get(dep) === "completed"),
       );
       for (const node of ready) {
+        if (controller.signal.aborted) break;
         await transition(node, "ready");
         await emit("taskpool.task.ready", {
           pool: this.name,
@@ -688,9 +700,15 @@ export class TaskPool {
           attempt: attempts.get(node.id)! + 1,
         });
       }
-      for (const node of ordered) {
-        if (active >= this.maxConcurrency) break;
-        if (states.get(node.id) === "ready") void executeNode(node);
+      // A ready hook may have cancelled after the loop's first check. Dispatching
+      // an already cancelled node would notify before the wait below is installed.
+      if (controller.signal.aborted) {
+        await cancelPending("run cancelled");
+      } else {
+        for (const node of ordered) {
+          if (active.size >= this.maxConcurrency) break;
+          if (states.get(node.id) === "ready" && !active.has(node.id)) void executeNode(node);
+        }
       }
       if ([...states.values()].some((state) => !terminal.has(state))) {
         await new Promise<void>((resolve) => {

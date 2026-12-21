@@ -4,6 +4,7 @@ export const JournalEventTypeSchema = z.enum([
   "turn.start",
   "user",
   "plan.created",
+  "plan.step",
   "react.thought",
   "tool.call",
   "tool.result",
@@ -60,14 +61,35 @@ export const JournalEventSchema = z.discriminatedUnion("type", [
     goal: z.string(),
     taskType: z.string().optional(),
     source: z.enum(["llm", "plan-graph"]),
+    advisoryOnly: z.boolean().optional(),
+    judgment: z
+      .object({
+        stance: z.enum(["support", "conditional", "challenge", "uncertain"]),
+        assumptions: z.array(z.string()),
+        facts: z.array(z.string()),
+        objections: z.array(z.string()),
+        alternatives: z.array(z.string()),
+      })
+      .optional(),
     steps: z.array(
       z.object({
         id: z.string(),
         title: z.string(),
         acceptance: z.string(),
         dependencies: z.array(z.string()).default([]),
+        blockedIf: z.string().optional(),
+        replanIf: z.string().optional(),
+        verification: z.enum(["text", "tool"]).optional(),
       }),
     ),
+  }),
+  JournalEventBaseSchema.extend({
+    type: z.literal("plan.step"),
+    turnId: z.string().min(1),
+    stepId: z.string().min(1),
+    status: z.enum(["completed", "blocked", "replan", "failed", "skipped"]),
+    accepted: z.boolean(),
+    detail: z.string().max(300),
   }),
   JournalEventBaseSchema.extend({
     type: z.literal("react.thought"),
@@ -171,7 +193,7 @@ export interface DerivedTrajectoryEntry {
   conversationId: string;
   type: Extract<
     JournalEventType,
-    "plan.created" | "react.thought" | "tool.call" | "tool.result" | "assistant"
+    "plan.created" | "plan.step" | "react.thought" | "tool.call" | "tool.result" | "assistant"
   >;
   createdAt: number;
   turnId?: string;

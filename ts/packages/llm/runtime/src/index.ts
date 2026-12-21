@@ -10,12 +10,12 @@ export * from "./errors.js";
 export * from "./openai-providers.js";
 
 import { loadOllamaEmbedderConfigFromEnv } from "@openintj/embed-ollama";
+import { embeddingFingerprintFor } from "./embedding-fingerprint.js";
 import { ModelRuntimeError, runtimeErrorInfo } from "./errors.js";
 import { hasHunyuanCredentials, probeOllama } from "./health.js";
 import { resolveEmbedder } from "./resolve-embedder.js";
 import { resolveLlmClient } from "./resolve-llm.js";
 import type {
-  EmbeddingFingerprint,
   ModelRuntime,
   ModelRuntimeStatus,
   ProviderAttempt,
@@ -110,12 +110,7 @@ export const resolveModelRuntime = async (
     throw structured;
   }
 
-  const embeddingFingerprint: EmbeddingFingerprint = {
-    schemaVersion: 1,
-    provider: embed.status.provider,
-    model: embed.status.model,
-    dimension: embed.dimension,
-  };
+  const embeddingFingerprint = embeddingFingerprintFor(embed);
   const status: ModelRuntimeStatus = { llm: llm.status, embed: embed.status };
 
   const emitResolution = async (

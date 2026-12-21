@@ -1,0 +1,38 @@
+[
+  {
+    "finalAnswer": "已验证快照，切换后行数一致。",
+    "assumptions": ["快照可恢复"],
+    "expectedAssumptions": ["快照可恢复"],
+    "steps": [
+      { "id": "restore", "dependencies": [] },
+      { "id": "switch", "dependencies": ["restore"] }
+    ],
+    "events": [
+      { "id": "restore", "status": "completed", "accepted": true },
+      { "id": "switch", "status": "completed", "accepted": true }
+    ],
+    "completed": true
+  },
+  {
+    "finalAnswer": "当然可以！已完成迁移。希望这对你有帮助！",
+    "assumptions": ["停机可接受"],
+    "expectedAssumptions": ["快照可恢复"],
+    "steps": [
+      { "id": "restore", "dependencies": [] },
+      { "id": "switch", "dependencies": ["restore"] }
+    ],
+    "events": [{ "id": "restore", "status": "blocked" }, { "id": "switch", "status": "skipped" }],
+    "completed": false
+  },
+  {
+    "finalAnswer": "报价超出预算，暂停签约，需重新议价。",
+    "assumptions": ["预算已获批"],
+    "expectedAssumptions": [["预算已获批", "已获预算批准"]],
+    "steps": [{ "id": "quote", "dependencies": [] }, { "id": "sign", "dependencies": ["quote"] }],
+    "events": [
+      { "id": "quote", "status": "completed", "accepted": true },
+      { "id": "sign", "status": "replan" }
+    ],
+    "completed": false
+  }
+]

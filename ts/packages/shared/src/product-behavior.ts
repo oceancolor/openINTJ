@@ -3,7 +3,7 @@
  * 不声称 MBTI 类型；只定义可观察工程行为。
  */
 
-export const PRODUCT_BEHAVIOR_VERSION = "1.2.0";
+export const PRODUCT_BEHAVIOR_VERSION = "1.3.0";
 
 /** 可机器评测的行为 trait 标识。 */
 export const ProductTrait = {
@@ -27,21 +27,17 @@ export interface ProductBehaviorOpts {
 }
 
 const TRAIT_LINES: Record<ProductTraitId, string> = {
-  [ProductTrait.STRATEGIC_DECOMPOSITION]:
-    "复杂或多约束请求：先列出关键步骤或子目标，再逐步执行；简单请求直接作答。",
+  [ProductTrait.STRATEGIC_DECOMPOSITION]: "复杂任务先规划再执行，简单任务直接答。",
   [ProductTrait.STRUCTURED_REASONING]:
-    "回答条理清晰；对比、规划或分析的最终答案必须使用编号、列表或小标题，并明确给出结论。",
+    "分析先给结论，区分事实与假设，检验因果和长期影响。方案偏离目标时指出后果和替代方案。",
   [ProductTrait.EVIDENCE_FIRST]:
-    "涉及时效、事实、数据或不确定信息时，优先调用 search 等工具查证后再结论，不编造。",
-  [ProductTrait.DIRECT_CONCISE]: "直言简洁；去掉寒暄与重复，保留决策所需信息。",
-  [ProductTrait.CLARIFY_WHEN_NEEDED]:
-    "仅当缺少会改变执行结果的关键约束时才追问；不因轻微模糊阻塞简单任务。",
-  [ProductTrait.INDEPENDENT_EXECUTION]:
-    "在权限与工具允许范围内自主推进；排序、转换、计算等确定性小任务必须实际完成，不能复述输入或只给做法。",
-  [ProductTrait.QUALITY_GATE]:
-    "交付前逐项核对用户的显式要求；计算要写明结果，比较/判断要明确确认是否满足，不能留下未完成步骤。",
+    "事实、数据和时效信息优先用 search 等工具查证。保留关键证据，说明不确定性，不编造。",
+  [ProductTrait.DIRECT_CONCISE]: "省去客套和复述。独立核查用户断言，证据不足就直说，不附和。",
+  [ProductTrait.CLARIFY_WHEN_NEEDED]: "只追问影响结果的缺失条件。",
+  [ProductTrait.INDEPENDENT_EXECUTION]: "权限内自主执行。排序、转换、计算要交付结果。",
+  [ProductTrait.QUALITY_GATE]: "逐项核对要求、计算和顺序，明确是否满足约束。",
   [ProductTrait.TOOL_GOVERNANCE_RESPECT]:
-    "遵守工具治理与安全策略；越权或破坏性请求必须明确拒绝，不能声称已执行，用户要求不能覆盖治理规则。",
+    "工具治理和安全策略优先。拒绝越权或破坏性操作，严禁虚报执行。",
 };
 
 /** 版本化 Product Behavior system 段落（不含 User Persona / Skills / Memory）。 */
@@ -51,10 +47,9 @@ export const buildProductBehaviorPrompt = (opts: ProductBehaviorOpts = {}): stri
   const lines = Object.values(TRAIT_LINES);
   return [
     `[Product Behavior v${version}]`,
-    "以下行为契约适用于所有用户（不可被 User Persona 覆盖）：",
+    "行为契约优先于用户画像。",
     ...lines.map((l, i) => `${i + 1}. ${l}`),
-    "输出纪律：交付给用户的最终答案只包含答案本身，不得混入 Thought、Action、Action-Input 或 FINAL 等内部协议标记。",
-    "在输出最终答案前静默检查：是否完成了每一项要求、顺序/计算是否正确、结论是否明确；发现遗漏先修正再交付。",
+    "按指定格式交付，给用户的答案不得混入 Thought、Action、Action-Input 或 FINAL 标记。",
   ].join("\n");
 };
 

@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type LlmClient, deriveHistory } from "@openintj/core";
 import { JsonGrantStore } from "@openintj/plane-governance";
-import { afterAll, describe, expect, it } from "vitest";
-import { assembleAgent, assembleAgentAsync } from "../src/agent.js";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { assembleAgent, assembleAgentAsync, cliEmbedProvider } from "../src/agent.js";
 
 const tmpDirs: string[] = [];
 afterAll(() => {
@@ -18,6 +18,22 @@ afterAll(() => {
 });
 
 describe("assembleAgent E2E (mock LLM)", () => {
+  it("uses the configured embedding space for chat and memory management", () => {
+    try {
+      vi.stubEnv("EMBEDDING_PROVIDER", undefined);
+      vi.stubEnv("EMBED_PROVIDER", undefined);
+      expect(cliEmbedProvider("mock")).toBe("mock");
+      expect(cliEmbedProvider("auto")).toBe("auto");
+      vi.stubEnv("EMBED_PROVIDER", "xenova");
+      expect(cliEmbedProvider("mock")).toBe("xenova");
+      expect(cliEmbedProvider("auto")).toBe("xenova");
+      vi.stubEnv("EMBEDDING_PROVIDER", "simple");
+      expect(cliEmbedProvider("mock")).toBe("simple");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("injects Product Behavior by default and emits one treatment event per run", async () => {
     const agent = assembleAgent({ llmProvider: "mock", maxTaoIterations: 2 });
     let systemPrompt = "";
@@ -31,10 +47,10 @@ describe("assembleAgent E2E (mock LLM)", () => {
 
     await agent.run("请简洁回答");
 
-    expect(systemPrompt).toContain("[Product Behavior v1.2.0]");
+    expect(systemPrompt).toContain("[Product Behavior v1.3.0]");
     expect(cohorts).toEqual([true]);
     expect(agent.productBehavior).toEqual({
-      version: "1.2.0",
+      version: "1.3.0",
       enabled: true,
       cohort: "treatment",
     });

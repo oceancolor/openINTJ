@@ -1,3 +1,4 @@
+import { embedRetrievalQuery } from "@openintj/core";
 import {
   type VectorSearchOpts,
   type VectorSearchResult,
@@ -64,8 +65,7 @@ export const retrieveHybrid = async (
 
   let qVec: readonly number[] | undefined = opts.queryEmbedding;
   if (qVec === undefined) {
-    const r = agent.memory.store.embedder.embed(query);
-    qVec = r instanceof Promise ? await r : r;
+    qVec = await embedRetrievalQuery(agent.memory.store.embedder, query);
   }
 
   const topK = opts.topK ?? 10;

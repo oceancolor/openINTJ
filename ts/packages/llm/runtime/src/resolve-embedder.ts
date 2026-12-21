@@ -71,10 +71,11 @@ export const resolveEmbedder = async (opts: ResolveEmbedOpts = {}): Promise<Reso
   if (requested === "xenova") {
     const startedAt = now();
     try {
-      const { XenovaEmbedder } = (await import("@openintj/embed-xenova")) as {
-        XenovaEmbedder: new () => import("@openintj/core").EmbeddingProvider;
-      };
-      const embedder = new XenovaEmbedder();
+      const { XenovaEmbedder, loadXenovaEmbedderConfigFromEnv } = await import(
+        "@openintj/embed-xenova"
+      );
+      const config = loadXenovaEmbedderConfigFromEnv(env);
+      const embedder = new XenovaEmbedder(config);
       await embedder.embed("warmup");
       const dim = embedder.dimension;
       attempts.push({
@@ -83,13 +84,16 @@ export const resolveEmbedder = async (opts: ResolveEmbedOpts = {}): Promise<Reso
         durationMs: Math.max(0, now() - startedAt),
         ok: true,
       });
-      return finish(embedder, {
-        provider: embedder.name,
-        model: "xenova",
-        dimension: dim,
-        mode: "live",
-        status: "connected",
-      });
+      return {
+        ...finish(embedder, {
+          provider: embedder.name,
+          model: config.model,
+          dimension: dim,
+          mode: "live",
+          status: "connected",
+        }),
+        fingerprintModel: embedder.fingerprintModel,
+      };
     } catch (e) {
       const message = sanitizeModelRuntimeErrorMessage(e);
       attempts.push({
