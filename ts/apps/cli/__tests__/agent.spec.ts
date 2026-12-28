@@ -47,10 +47,10 @@ describe("assembleAgent E2E (mock LLM)", () => {
 
     await agent.run("请简洁回答");
 
-    expect(systemPrompt).toContain("[Product Behavior v1.3.0]");
+    expect(systemPrompt).toContain("[Product Behavior v1.4.0]");
     expect(cohorts).toEqual([true]);
     expect(agent.productBehavior).toEqual({
-      version: "1.3.0",
+      version: "1.4.0",
       enabled: true,
       cohort: "treatment",
     });

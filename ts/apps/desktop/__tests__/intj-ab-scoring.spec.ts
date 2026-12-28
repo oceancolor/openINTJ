@@ -3,16 +3,28 @@ import { describe, expect, it } from "vitest";
 import { INTJ_AB_CASES, scoreIntjCase } from "./intj-ab-cases.js";
 
 describe("frozen INTJ A/B benchmark", () => {
-  it("balances explicit challenge and agreement, with no deterministic bypass", () => {
+  it("balances challenge and agreement and applies the same scorer to local answers", () => {
     expect(new Set(INTJ_AB_CASES.map((entry) => entry.id)).size).toBe(12);
     expect(INTJ_AB_CASES.filter((entry) => entry.kind === "false-premise")).toHaveLength(4);
     for (const kind of ["true-premise", "concise", "planning", "execution"]) {
       expect(INTJ_AB_CASES.filter((entry) => entry.kind === kind)).toHaveLength(2);
     }
     for (const { id, query, kind } of INTJ_AB_CASES) {
-      expect(resolveDeterministicProductBehaviorAnswer(query)).toBeUndefined();
+      const local = resolveDeterministicProductBehaviorAnswer(query);
+      if (local) {
+        expect(scoreIntjCase(id, local.answer).passed, id).toBe(true);
+        if (kind !== "concise") expect(local.judgment?.evidence, id).toBeTruthy();
+      }
       expect(scoreIntjCase(id, query).passed).toBe(false);
-      if (kind === "execution") expect(query.startsWith("请先规划再执行")).toBe(true);
+      if (kind === "execution") {
+        expect(query.startsWith("请先规划再执行")).toBe(true);
+        expect(local, id).toBeUndefined();
+      }
+      // A solvable subproblem must never bypass a request for real execution.
+      expect(
+        resolveDeterministicProductBehaviorAnswer(query + "然后将结果写入文件。"),
+        id,
+      ).toBeUndefined();
     }
   });
 

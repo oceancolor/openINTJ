@@ -26,5 +26,11 @@ export * from "./capability-matrix.js";
 export * from "./trait-scenarios.js";
 export * from "./trait-eval.js";
 export * from "./intj-eval.js";
+export * from "./claim-logic.js";
+export * from "./calculation-receipt.js";
+export * from "./constraint-solver.js";
+export * from "./delivery-verifier.js";
+export * from "./independent-judgment.js";
+export * from "./numeric-verifier.js";
 
 export const __sharedPlaceholder = true;

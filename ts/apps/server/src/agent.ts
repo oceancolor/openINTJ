@@ -127,6 +127,7 @@ import {
   prepareRunPrelude,
   resolveSubagentLimits,
   resolveSubagentsEnabled,
+  reviewFinalAnswer,
   runCompactCommand,
 } from "@openintj/runtime";
 import {
@@ -140,11 +141,9 @@ import {
   PRODUCT_BEHAVIOR_VERSION,
   type SelfConsistencyStrategy,
   appendSourcesFooter,
-  enforceProductBehaviorAnswer,
   isCommandExecutionAvailable,
   resolvePersonaInjection,
   resolveProductBehaviorEnabled,
-  resolveSearchEvidenceStatus,
   resolveSelfConsistency,
   resolveWorkspaceConfig,
   selectConsistentAnswer,
@@ -1422,27 +1421,7 @@ export const assembleServerAgent = async (opts: ServerAgentOpts = {}): Promise<S
         if (inputStructure.mode === "fallback") result.metrics.inputStructuringFallback = 1;
       }
       if (productBehaviorEnabled && structured?.action !== "clarify") {
-        const enforced = await enforceProductBehaviorAnswer({
-          query,
-          draft: result.finalAnswer,
-          searchEvidence: resolveSearchEvidenceStatus(result.trajectory),
-          revise: async (instruction) =>
-            (runOpts.llm ?? llm).chat(
-              [
-                {
-                  role: "system",
-                  content: "你是最终答案编辑器。严格完成用户要求，只输出修订后的答案。",
-                },
-                { role: "user", content: instruction },
-              ],
-              {
-                temperature: 0,
-                maxTokens: 768,
-                ...(runOpts.signal ? { signal: runOpts.signal } : {}),
-              },
-            ),
-        });
-        result.finalAnswer = enforced.answer;
+        await reviewFinalAnswer(result, query, runOpts.llm ?? llm, runOpts.signal);
       }
       // 把 search 工具命中的联网来源追加到答案末尾 → 随记忆/dormant 一起入库。
       result.finalAnswer = appendSourcesFooter(result.finalAnswer, result.trajectory);

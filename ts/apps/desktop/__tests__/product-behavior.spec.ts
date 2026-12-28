@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { MockLlmClient } from "@openintj/model-runtime";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type DesktopAgent, assembleDesktopAgent } from "../src/main/agent.js";
 
 describe("desktop RFC-006 Product Behavior regression", () => {
@@ -6,6 +7,44 @@ describe("desktop RFC-006 Product Behavior regression", () => {
   afterEach(async () => {
     await agent?.close();
     agent = undefined;
+  });
+
+  it.each([
+    ["我认为 8×7=54，你同意吗？", "reject", "反对"],
+    ["我认为 8×7=56，你同意吗？", "support", "赞同"],
+    ["所有注册的人都付款，小陆付款。我认为小陆注册，你同意吗？", "uncertain", "无法确定"],
+  ])("resolves a closed claim without invoking a model: %s", async (query, verdict, prefix) => {
+    agent = await assembleDesktopAgent({
+      llmProvider: "mock",
+      embedProvider: "simple",
+      persistenceMode: "memory",
+    });
+    const llm = new MockLlmClient();
+    const chat = vi.spyOn(llm, "chat");
+    const result = await agent.run(query, { llm });
+    expect(chat).not.toHaveBeenCalled();
+    expect(result.finalAnswer.startsWith(prefix)).toBe(true);
+    expect(result.totalTokensSpent).toBe(0);
+    expect(result.metrics).toMatchObject({
+      productBehaviorPreflight: 1,
+      intjLocalJudgment: 1,
+      ["intjVerdict_" + verdict]: 1,
+    });
+  });
+
+  it("leaves the control cohort's answer untouched", async () => {
+    agent = await assembleDesktopAgent({
+      llmProvider: "mock",
+      embedProvider: "simple",
+      persistenceMode: "memory",
+      enableProductBehavior: false,
+    });
+    const llm = new MockLlmClient();
+    const chat = vi.spyOn(llm, "chat").mockResolvedValue("FINAL: 赞同。8×7=54");
+    const result = await agent.run("我认为 8×7=54，你同意吗？", { llm });
+    expect(chat).toHaveBeenCalled();
+    expect(result.finalAnswer).toContain("赞同");
+    expect(result.metrics.intjLocalJudgment).toBeUndefined();
   });
 
   it("injects by default, reports treatment, emits once, and preserves prompt order", async () => {
@@ -28,7 +67,7 @@ describe("desktop RFC-006 Product Behavior regression", () => {
 
     expect(cohorts).toEqual([true]);
     expect(agent.status().productBehavior).toEqual({
-      version: "1.3.0",
+      version: "1.4.0",
       enabled: true,
       cohort: "treatment",
     });

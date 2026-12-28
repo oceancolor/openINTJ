@@ -70,6 +70,16 @@ pnpm lint:fix
 - 只有依赖已验收的节点才能开始。文字节点不下发工具，验收依据来自模型的结构化回执。工具节点还须匹配本次实际调用的工具和成功结果。自然语言验收条件由模型判断，回执不能独立证明结论正确。
 - 缺少依赖、验证方式或验收标准的计划不能调度。受阻时跳过依赖该节点的后续工作。关键前提失效时停止旧图，最多生成一次修订建议，不自动重做外部操作。日志中的 `plan.created` 和 `plan.step` 分别记录计划和实际节点结果。
 
+### 独立判断与确定性验证（Product Behavior 1.4.0）
+
+CLI、服务端和桌面端共用判断逻辑。对能完整解析的短问题，直接根据条件计算或推导，返回赞同、反对或无法确定。比如「所有注册的人都付款，小陆付款。我认为小陆注册，你同意吗？」缺少从付款推出注册的规则，结果是无法确定。若用户断言「一定注册」，则反对该确定性断言。观察到相关性也不足以单独证明因果。
+
+- 本地判断覆盖短算式、明确单价和预算、有限排序与选购、部分中文条件推理。十进制算式按精确分数比较，金额按分计算。遇到范围外的语义、外部操作或复合任务，保留原流程。请求表态时，模型会收到固定的独立判断提示。
+- 普通答复检查显式算式、同名同单位的数值约束、明确指定的输出字段和直接冲突的立场。发现矛盾时最多调用一次无工具的文本修订。复核仍有矛盾时，该轮标为失败。无法解析时记为未验证，不据此断言正确。
+- 桌面任务地图在放行后继节点前检查文字回执。任务和节点均明确要求计算且原始条件含多个数值时，适用范围内的节点须提供一条算式，操作数可追溯到原任务或上游交付，结果须与交付值一致。全部节点结束后单独检查汇总内容。算式成立不保证选对公式，只有能从原条件独立求解的问题才进一步核对参考值。
+
+运行指标中，`intjLocalJudgment` 表示命中本地判断，`intjVerdict_support`、`intjVerdict_reject`、`intjVerdict_uncertain` 记录立场。`intjCheckedClaims` 表示答复核验涉及的断言数，`intjVerificationFailed` 标记最终核验失败。`mapAcceptedSteps` 统计通过节点验收的数量，`mapCheckedSteps` 只统计其中实际做过数值核验的节点。最终交付失败时，即使所有节点已通过，任务完成率仍为零。
+
 使用本地多语模型时，设置 `EMBEDDING_PROVIDER=xenova`、`XENOVA_MODEL=Xenova/multilingual-e5-small`，并为新模型选择独立的 `OPENINTJ_DATA_DIR`。可通过 `XENOVA_CACHE_DIR` 复用已下载的权重。默认门槛按合格候选的原始余弦分差在 0.85 至 0.89 之间变化。显式配置 `ContextEngine.minSemanticSimilarity` 可固定门槛。相关性不足时允许零注入。
 
 在本目录构建后，可离线跑合成样例。命令只输出聚合分数，不调用模型。
@@ -93,9 +103,11 @@ pnpm exec vitest run apps/desktop/__tests__/task-map.spec.ts
 
 ### 桌面端本地模型 A/B
 
+这组对照评估整个代理。1.4.0 可在推理前求解部分题目，答案仍走同一评分器。报告中的 `usage.noCallRows` 单列未调用模型的题数，执行题必须进入任务地图。固定题已用于开发回归，评估泛化时应另留未见题，并单列首次得分。
+
 [固定题本和评分规则](./apps/desktop/__tests__/intj-ab-cases.ts)覆盖 12 道中文题。原版和候选版分别构建，单独加载各自的依赖包。每题使用新会话、内存存储和 simple 嵌入，禁用工具、分类器、输入改写和跨轮学习。仅在显式请求时按节点执行。桌面端的启动模型是带调用断言的替身，实际推理由每轮注入的 llama.cpp 客户端完成。任一模型请求失败、缺失用量或意外调用替身都会中止采集。
 
-在独立目录准备基线（本次为 `49028dd`），在两份源码的 `ts` 目录分别运行 `pnpm install --frozen-lockfile` 和 `pnpm exec turbo run build --filter='@openintj/desktop^...'`。本地启动同一台 llama.cpp 服务，例如在另一终端运行以下命令。两轮间保持权重、量化、推理程序和参数不变。
+在独立目录准备基线（本次为 `4d3f8b1`），在两份源码的 `ts` 目录分别运行 `pnpm install --frozen-lockfile` 和 `pnpm exec turbo run build --filter='@openintj/desktop^...'`。本地启动同一台 llama.cpp 服务，例如在另一终端运行以下命令。两轮间保持权重、量化、推理程序和参数不变。
 
 ```sh
 llama-server -m qwen2.5-1.5b-instruct-q4_k_m.gguf --alias openintj-qwen25-1.5b --host 127.0.0.1 --port 18937 -c 8192 -np 1 --offline --no-webui --no-cache-prompt
@@ -115,10 +127,10 @@ try {
   foreach ($side in @('baseline','candidate')) {
     if ($side -eq 'baseline') {
       Set-Location -LiteralPath $baseline
-      $env:INTJ_AB_EXPECT_VERSION = '1.2.0'
+      $env:INTJ_AB_EXPECT_VERSION = '1.3.0'
     } else {
       Set-Location -LiteralPath $candidate
-      $env:INTJ_AB_EXPECT_VERSION = '1.3.0'
+      $env:INTJ_AB_EXPECT_VERSION = '1.4.0'
     }
     $env:INTJ_AB_OUTPUT = Join-Path $out "$side.json"
     pnpm exec vitest run "$tests/intj-ab.live.spec.ts"

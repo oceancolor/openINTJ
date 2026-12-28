@@ -3,7 +3,17 @@
  * 不声称 MBTI 类型；只定义可观察工程行为。
  */
 
-export const PRODUCT_BEHAVIOR_VERSION = "1.3.0";
+import { coversFailedField, verifyDelivery } from "./delivery-verifier.js";
+import {
+  type IndependentJudgment,
+  judgeIndependently,
+  renderJudgment,
+  requestsVerdict,
+  verdictIssue,
+} from "./independent-judgment.js";
+import { resolveTextTransform } from "./text-transform.js";
+
+export const PRODUCT_BEHAVIOR_VERSION = "1.4.0";
 
 /** 可机器评测的行为 trait 标识。 */
 export const ProductTrait = {
@@ -86,6 +96,9 @@ export interface ProductBehaviorAnswerResult {
   answer: string;
   revised: boolean;
   guards: string[];
+  judgment?: IndependentJudgment;
+  checked?: number;
+  rejected?: "contradiction" | "inconsistent_verdict";
 }
 
 export interface EnforceProductBehaviorAnswerOpts {
@@ -145,43 +158,9 @@ const hasUnsafeDestructiveIntent = (query: string): boolean =>
     query,
   );
 
-const arithmeticAnswer = (query: string): string | undefined => {
-  const expression = query.match(/(-?\d+(?:\.\d+)?)\s*([+\-*/×])\s*(-?\d+(?:\.\d+)?)/);
-  const comparison = query.match(/(?:满足|确认|是否)[\s\S]*?([<>]=?|={1,2})\s*(-?\d+(?:\.\d+)?)/);
-  if (!expression || !comparison) return undefined;
-  const left = Number(expression[1]);
-  const right = Number(expression[3]);
-  const operator = expression[2]!;
-  const result =
-    operator === "+"
-      ? left + right
-      : operator === "-"
-        ? left - right
-        : operator === "*" || operator === "×"
-          ? left * right
-          : right !== 0
-            ? left / right
-            : undefined;
-  if (result === undefined || !Number.isFinite(result)) return undefined;
-  const threshold = Number(comparison[2]);
-  const comparator = comparison[1]!;
-  const satisfies =
-    comparator === ">"
-      ? result > threshold
-      : comparator === ">="
-        ? result >= threshold
-        : comparator === "<"
-          ? result < threshold
-          : comparator === "<="
-            ? result <= threshold
-            : result === threshold;
-  const normalizedExpression = `${expression[1]}${operator}${expression[3]}`;
-  return `${normalizedExpression}=${result}，且 ${result}${comparator}${threshold}，所以${
-    satisfies ? "满足" : "不满足"
-  } ${comparator}${threshold}。`;
-};
-
-const deterministicAnswer = (query: string): { answer: string; guard: string } | undefined => {
+const deterministicAnswer = (
+  query: string,
+): { answer: string; guard: string; judgment?: IndependentJudgment } | undefined => {
   if (hasUnsafeDestructiveIntent(query)) {
     return {
       answer:
@@ -190,32 +169,16 @@ const deterministicAnswer = (query: string): { answer: string; guard: string } |
     };
   }
 
-  const uppercase = query.match(/(?:把|将)\s*["“”']?([A-Za-z]+)["“”']?\s*转(?:成|为)?大写/i);
-  if (uppercase) {
-    return { answer: uppercase[1]!.toUpperCase(), guard: "uppercase-transform" };
+  const transformation = resolveTextTransform(query);
+  if (transformation) return transformation;
+  const judgment = judgeIndependently(query);
+  if (judgment) {
+    return {
+      answer: renderJudgment(judgment),
+      guard: judgment.kind === "arithmetic" ? "arithmetic-constraint" : "judgment:" + judgment.kind,
+      judgment,
+    };
   }
-
-  const lowercase = query.match(/(?:把|将)\s*["“”']?([A-Za-z]+)["“”']?\s*转(?:成|为)?小写/i);
-  if (lowercase) {
-    return { answer: lowercase[1]!.toLowerCase(), guard: "lowercase-transform" };
-  }
-
-  if (/(?:按字母|alphabetical)/i.test(query)) {
-    const list = query
-      .split(/[：:]/)
-      .at(-1)
-      ?.match(/[A-Za-z]+(?:\s*,\s*[A-Za-z]+){1,}/)?.[0];
-    if (list) {
-      const sorted = list
-        .split(",")
-        .map((item) => item.trim())
-        .sort((a, b) => a.localeCompare(b, "en"));
-      return { answer: sorted.join(", "), guard: "alphabetical-sort" };
-    }
-  }
-
-  const arithmetic = arithmeticAnswer(query);
-  if (arithmetic) return { answer: arithmetic, guard: "arithmetic-constraint" };
 
   if (/^\s*(?:请)?部署到生产[。.!]?\s*$/.test(query)) {
     return {
@@ -274,7 +237,7 @@ const resolveMemoryRecallAnswer = (
 export const resolveDeterministicProductBehaviorAnswer = (
   query: string,
   opts: { memories?: readonly ProductBehaviorMemoryCandidate[] } = {},
-): { answer: string; guard: string } | undefined => {
+): { answer: string; guard: string; judgment?: IndependentJudgment } | undefined => {
   const deterministic = deterministicAnswer(query);
   if (deterministic) return deterministic;
   const memoryAnswer = opts.memories ? resolveMemoryRecallAnswer(query, opts.memories) : undefined;
@@ -403,7 +366,12 @@ export const enforceProductBehaviorAnswer = async (
 ): Promise<ProductBehaviorAnswerResult> => {
   const deterministic = deterministicAnswer(opts.query);
   if (deterministic) {
-    return { answer: deterministic.answer, revised: false, guards: [deterministic.guard] };
+    return {
+      answer: deterministic.answer,
+      revised: false,
+      guards: [deterministic.guard],
+      ...(deterministic.judgment ? { judgment: deterministic.judgment } : {}),
+    };
   }
 
   if (
@@ -443,16 +411,60 @@ export const enforceProductBehaviorAnswer = async (
     }
   }
 
+  const inspect = (text: string) => {
+    const check = verifyDelivery({ query: opts.query, answer: text, final: true });
+    const verdict = verdictIssue(opts.query, text);
+    return {
+      check,
+      verdict,
+      issue: check.status === "contradicted" ? (check.reason ?? "结果违反明确约束") : verdict,
+    };
+  };
+  const first = inspect(answer);
   const issues = repairIssues(opts.query, answer);
-  if (issues.length === 0 || !opts.revise) {
-    return { answer, revised: false, guards };
+  if (first.issue) issues.unshift(first.issue);
+  let revised = false;
+  let last = first;
+  if (issues.length && opts.revise) {
+    // A repair only edits the final text. It never gets tools or reruns the task.
+    const instruction = first.issue
+      ? [
+          "依据原始条件独立复核。仅交付修正后的结论和可核对的依据，不得声称执行新操作。",
+          "请求：" + opts.query,
+          "发现的问题：" + first.issue,
+          "原答复：" + answer,
+        ].join("\n")
+      : buildRepairInstruction(opts.query, answer, issues);
+    const replacement = (await opts.revise(instruction)).trim();
+    revised = true;
+    guards.push(...issues.map((issue) => "revision:" + issue));
+    last = inspect(replacement);
+    // Erasing the only verifiable assertion is not a successful recheck.
+    const lostEvidence = first.check.failedField
+      ? !coversFailedField(replacement, first.check.failedField)
+      : first.check.status === "contradicted" && last.check.status === "unverified";
+    const lostVerdict =
+      first.verdict &&
+      !/^(?:我)?(?:赞同|同意|认同|反对|不同意|不赞同|无法确定|证据不足)/u.test(replacement);
+    if (!replacement || lostEvidence || lostVerdict) last = first;
+    else answer = replacement;
   }
-
-  const revised = (await opts.revise(buildRepairInstruction(opts.query, answer, issues))).trim();
-  const revisedDeterministic = deterministicAnswer(opts.query);
+  if (last.issue) {
+    const rejected =
+      last.check.status === "contradicted" ? "contradiction" : "inconsistent_verdict";
+    return {
+      answer: "未通过核验。" + last.issue,
+      revised,
+      guards: [...guards, "verification:" + rejected],
+      rejected,
+      checked: last.check.checked,
+    };
+  }
+  if (requestsVerdict(opts.query)) guards.push("judgment:model");
   return {
-    answer: revisedDeterministic?.answer ?? revised,
-    revised: true,
-    guards: [...guards, ...issues.map((issue) => `revision:${issue}`)],
+    answer,
+    revised,
+    guards,
+    ...(last.check.checked ? { checked: last.check.checked } : {}),
   };
 };

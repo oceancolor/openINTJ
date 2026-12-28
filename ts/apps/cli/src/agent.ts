@@ -128,6 +128,7 @@ import {
   prepareRunPrelude,
   resolveSubagentLimits,
   resolveSubagentsEnabled,
+  reviewFinalAnswer,
   runCompactCommand,
 } from "@openintj/runtime";
 import { type QuietHours, SchedulerService } from "@openintj/scheduler";
@@ -136,11 +137,9 @@ import {
   PRODUCT_BEHAVIOR_VERSION,
   type SelfConsistencyStrategy,
   appendSourcesFooter,
-  enforceProductBehaviorAnswer,
   isCommandExecutionAvailable,
   resolvePersonaInjection,
   resolveProductBehaviorEnabled,
-  resolveSearchEvidenceStatus,
   resolveSelfConsistency,
   resolveWorkspaceConfig,
   selectConsistentAnswer,
@@ -1165,27 +1164,7 @@ const attachRun = (core: ReturnType<typeof buildAgentCore>): AssembledAgent => {
         if (inputStructure.mode === "fallback") result.metrics.inputStructuringFallback = 1;
       }
       if (core.productBehaviorEnabled && structured?.action !== "clarify") {
-        const enforced = await enforceProductBehaviorAnswer({
-          query,
-          draft: result.finalAnswer,
-          searchEvidence: resolveSearchEvidenceStatus(result.trajectory),
-          revise: async (instruction) =>
-            (runOpts.llm ?? core.llm).chat(
-              [
-                {
-                  role: "system",
-                  content: "你是最终答案编辑器。严格完成用户要求，只输出修订后的答案。",
-                },
-                { role: "user", content: instruction },
-              ],
-              {
-                temperature: 0,
-                maxTokens: 768,
-                ...(runOpts.signal ? { signal: runOpts.signal } : {}),
-              },
-            ),
-        });
-        result.finalAnswer = enforced.answer;
+        await reviewFinalAnswer(result, query, runOpts.llm ?? core.llm, runOpts.signal);
       }
       result.finalAnswer = appendSourcesFooter(result.finalAnswer, result.trajectory);
       const labelTags = cls ? [cls.label] : [];

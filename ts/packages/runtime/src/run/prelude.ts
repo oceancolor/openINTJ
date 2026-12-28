@@ -23,7 +23,9 @@ import {
   resolvePlanAdviceForRun,
 } from "@openintj/plane-control";
 import {
+  JUDGMENT_ADVICE,
   type ProductBehaviorMemoryCandidate,
+  requestsVerdict,
   resolveDeterministicProductBehaviorAnswer,
 } from "@openintj/shared";
 
@@ -129,6 +131,17 @@ export const prepareRunPrelude = async (
     }
   }
 
+  const usedPlanAdvice = Boolean(planAdviceBlock);
+  if (
+    deps.productBehaviorEnabled &&
+    !preflight &&
+    structured?.action !== "clarify" &&
+    !deps.skipClassifierAndPlan &&
+    requestsVerdict(query)
+  ) {
+    // Never promote a user assertion to a system instruction.
+    planAdviceBlock = [planAdviceBlock, JUDGMENT_ADVICE].filter(Boolean).join("\n");
+  }
   return {
     ...(preflight ? { preflight } : {}),
     ...(inputStructure ? { inputStructure } : {}),
@@ -136,7 +149,7 @@ export const prepareRunPrelude = async (
     executionQuery,
     workQuery: executionQuery,
     ...(planAdviceBlock ? { planAdviceBlock } : {}),
-    usedPlanAdvice: Boolean(planAdviceBlock),
+    usedPlanAdvice,
     ...(cls ? { cls } : {}),
     ...(route ? { route } : {}),
     routedTaskType,

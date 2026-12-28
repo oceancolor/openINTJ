@@ -296,6 +296,73 @@ describe("task map through the desktop host", () => {
 });
 
 describe("node acceptance checks", () => {
+  const calculationPlan = {
+    ...plan,
+    steps: plan.steps.map((step, index) => ({
+      ...step,
+      title: index ? "计算组数" : "计算余量",
+      acceptance: index ? "给出组数" : "给出扣除后的余量",
+    })),
+  };
+  const calculationQuery = "请先规划再执行。原有30份，先计算扣除6份的余量，再计算每组4份有几组。";
+  const calculated = (id: string, evidence: string, answer: string) =>
+    output(JSON.stringify({ id, evidence, answer, status: "completed" }));
+
+  it.each([
+    ["6×7=41", "余量41份"],
+    ["30-6=24", "余量23份"],
+    ["29-5=24", "余量24份"],
+    ["已计算", "余量24份"],
+  ])("blocks a completed calculation before downstream execution: %s", async (proof, answer) => {
+    const execute = vi.fn(async () => calculated("s1", proof, answer));
+    const { events, result } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery,
+      pool: new TaskPool(),
+      execute,
+    });
+    expect(execute).toHaveBeenCalledOnce();
+    expect(events.map((e) => e.status)).toEqual(["blocked", "skipped"]);
+    expect(result.status).toBe("failed");
+    expect(result.metrics).toMatchObject({ mapAcceptedSteps: 0, mapCheckedSteps: 0 });
+  });
+
+  it("allows operands from an accepted predecessor and counts checked nodes", async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce(calculated("s1", "30-6=24", "余量24份"))
+      .mockResolvedValueOnce(calculated("s2", "24/4=6", "共6组"));
+    const { result } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery,
+      pool: new TaskPool(),
+      execute,
+    });
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(result.status).toBe("completed");
+    expect(result.metrics).toMatchObject({ mapAcceptedSteps: 2, mapCheckedSteps: 2 });
+  });
+
+  it("does not count a title or a receipt as a required final field", async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce(calculated("s1", "合计=42元", "已查单价"))
+      .mockResolvedValueOnce(output(receipt("s2", "已确认数量")));
+    const { result } = await runTaskMap({
+      plan: { ...plan, steps: plan.steps.map((step) => ({ ...step, title: "合计=42元" })) },
+      query: "请先规划再执行。按“合计=N元”输出",
+      pool: new TaskPool(),
+      execute,
+    });
+    expect(result.status).toBe("failed");
+    expect(result.finalAnswer).toContain("合计=N元");
+    expect(result.metrics).toMatchObject({
+      mapAcceptedSteps: 2,
+      mapCheckedSteps: 0,
+      intjVerificationFailed: 1,
+    });
+  });
+
   it.each([
     ["bad receipt", output("全做完了")],
     ["copied template", output(receipt("s1", "<交付物>"))],

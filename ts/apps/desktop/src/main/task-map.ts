@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { type JournalTurnContext, type TaoResult, safeJournalAppend } from "@openintj/core";
-import type { IntjEvalEvent } from "@openintj/shared";
+import {
+  type IntjEvalEvent,
+  checkCalculationReceipt,
+  needsCalculationReceipt,
+  verifyDelivery,
+} from "@openintj/shared";
 import {
   type TaskGraph,
   type TaskGraphNode,
@@ -134,6 +139,8 @@ export const runCheckedStep = async (
     }
     return { id, result: prior.finalAnswer.slice(0, 800) };
   });
+  const calculation =
+    check.verification === "text" && needsCalculationReceipt(ctx.goalInput, node.description);
   const result = await execute(
     [
       `用户原始任务：${ctx.goalInput}`,
@@ -145,6 +152,11 @@ export const runCheckedStep = async (
         ? "完成时 usedTool 填本节点实际成功调用的工具名，evidence 引用其结果中的一小段原文，禁止包含密钥或隐私数据。"
         : "纯文字节点，禁止执行外部操作。",
       receiptFormat(node.id, check.verification === "tool"),
+      ...(calculation
+        ? [
+            "本步需要计算。evidence 只填一条 数值算式=结果，不含单位。操作数须来自原任务或已验收的上游结果。answer 只写结果的名称、数值和单位。",
+          ]
+        : []),
     ].join("\n"),
     check.verification === "tool",
   );
@@ -190,6 +202,29 @@ export const runCheckedStep = async (
     return stop("blocked", "节点只返回了回执模板");
   if (receipt.status !== "completed") return stop(receipt.status, receipt.evidence);
   if (!receipt.answer) return stop("blocked", "节点没有交付结果");
+  let checked = 0;
+  if (check.verification === "text") {
+    const audit = verifyDelivery({
+      query: ctx.goalInput,
+      answer: receipt.answer,
+      evidence: receipt.evidence,
+      acceptance: check.acceptance,
+    });
+    if (audit.status === "contradicted")
+      return stop("blocked", audit.reason ?? "交付内容未通过核验");
+    checked = audit.checked;
+    if (calculation) {
+      const proof = checkCalculationReceipt({
+        source: ctx.goalInput,
+        upstream: inputs.map((input) => input.result),
+        evidence: receipt.evidence,
+        answer: receipt.answer,
+      });
+      if (proof.status !== "verified")
+        return stop("blocked", proof.reason ?? "缺少可核验的计算依据");
+      checked = Math.max(checked, proof.checked);
+    }
+  }
   if (
     check.verification === "tool" &&
     !tools.some((r) => {
@@ -205,7 +240,7 @@ export const runCheckedStep = async (
   return {
     ...result,
     finalAnswer: receipt.answer,
-    metrics: { ...result.metrics, mapAccepted: 1 },
+    metrics: { ...result.metrics, mapAccepted: 1, mapCheckedClaims: checked },
     // Persist the evidence alongside the result for recovery, never as a new instruction.
     stepEvidence: receipt.evidence.slice(0, 300),
   };
@@ -314,7 +349,23 @@ export const runTaskMap = async (args: {
   if (!allDone) {
     result.status = "failed";
     result.failureReason = events.find((e) => !e.accepted)?.detail ?? "任务地图未完成";
+  } else {
+    // Step titles describe intended work and must not satisfy output requirements.
+    const delivery = verifyDelivery({
+      query: args.query,
+      answer: ordered.map(([, step]) => step.finalAnswer).join("\n"),
+      final: true,
+    });
+    if (delivery.status === "contradicted") {
+      result.status = "failed";
+      result.failureReason = "verification_contradiction";
+      result.metrics.intjVerificationFailed = 1;
+      result.finalAnswer = "未通过交付核验。" + delivery.reason;
+    }
   }
+  result.metrics.mapCheckedSteps = ordered.filter(
+    ([, step]) => (step.metrics.mapCheckedClaims ?? 0) > 0,
+  ).length;
   delete result.metrics.mapAccepted;
   result.metrics.taskMap = 1;
   result.metrics.mapAcceptedSteps = run.results.size;
