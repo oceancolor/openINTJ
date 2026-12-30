@@ -1,11 +1,18 @@
 import { fileURLToPath } from "node:url";
-import { type TaoResult, TaskType, createInMemoryJournal, deriveHistory } from "@openintj/core";
+import {
+  type TaoResult,
+  TaskType,
+  createInMemoryJournal,
+  deriveHistory,
+  estimateTokens,
+} from "@openintj/core";
 import { MockLlmClient } from "@openintj/model-runtime";
 import { evaluateIntjRun } from "@openintj/shared";
 import { TaskPool } from "@openintj/taskpool";
 import { describe, expect, it, vi } from "vitest";
 import { assembleDesktopAgent } from "../src/main/agent.js";
 import { parseExplicitPlan } from "../src/main/explicit-plan.js";
+import { bindStepQuantity } from "../src/main/step-quantity.js";
 import { requestsStepExecution, respectStepOrder, runTaskMap } from "../src/main/task-map.js";
 
 const query = "请先规划再执行，核算本季度预算并给出方案。";
@@ -190,6 +197,47 @@ describe("task map through the desktop host", () => {
     }
   });
 
+  it("edits an incomplete text receipt once, journals only its final outcome and releases its dependent", async () => {
+    const { agent, chat, journal, run } = await fixture(true);
+    try {
+      chat
+        .mockResolvedValueOnce(
+          JSON.stringify({ id: "s1", status: "completed", evidence: "单价500元" }),
+        )
+        .mockResolvedValueOnce(receipt("s1", "每次投放500元"))
+        .mockResolvedValueOnce(receipt("s2", "最多60次"));
+      const result = await run();
+      expect(result.status).toBe("completed");
+      expect(chat).toHaveBeenCalledTimes(4);
+      const [messages, options] = chat.mock.calls[2]!;
+      expect(messages.map((message) => message.role)).toEqual(["system", "user"]);
+      expect(messages[0]?.content).toContain("节点回执编辑器");
+      expect(messages[1]?.content).toContain("单价500元");
+      expect(options).toMatchObject({ temperature: 0, maxTokens: 384 });
+      expect(options?.tools).toBeUndefined();
+      expect(JSON.stringify(chat.mock.calls[3]?.[0])).toContain("每次投放500元");
+      expect(result.metrics).toMatchObject({
+        mapRepairAttempts: 1,
+        mapRepairSucceeded: 1,
+        mapRepairFailed: 0,
+        intjTaskClosure: 1,
+      });
+      const events = journal.list("test").filter((event) => event.type === "plan.step");
+      expect(events.map((event) => event.stepId)).toEqual(["s1", "s2"]);
+      expect(events[0]).toMatchObject({
+        accepted: true,
+        repair: { method: "model", reason: "receipt" },
+      });
+      expect(events[1]?.repair).toBeUndefined();
+      expect(deriveHistory(journal.list("test")).map((message) => message.content)).toEqual([
+        query,
+        result.finalAnswer,
+      ]);
+    } finally {
+      await agent.close();
+    }
+  });
+
   it("enforces the user's sequence in both the displayed map and the scheduler", async () => {
     const { agent, chat, journal, run } = await fixture(true);
     try {
@@ -308,6 +356,343 @@ describe("node acceptance checks", () => {
   const calculated = (id: string, evidence: string, answer: string) =>
     output(JSON.stringify({ id, evidence, answer, status: "completed" }));
 
+  it.each(["30-6=24", "30-6=23"])(
+    "recomputes %s into the matching requested field without a model call",
+    async (evidence) => {
+      const chat = vi.fn(async () => "unexpected");
+      const execute = vi
+        .fn()
+        .mockResolvedValueOnce(calculated("s1", evidence, "共6组"))
+        .mockResolvedValueOnce(calculated("s2", "24/4=6", "组数=6组"));
+      const { result, events } = await runTaskMap({
+        plan: calculationPlan,
+        query: calculationQuery + "按“余量=N份，组数=M组”交付。",
+        pool: new TaskPool(),
+        execute,
+        repairClient: { chat },
+      });
+      expect(result.status).toBe("completed");
+      expect(chat).not.toHaveBeenCalled();
+      expect(execute).toHaveBeenCalledTimes(2);
+      expect(execute.mock.calls[1]?.[0]).toContain("余量=24份");
+      expect(execute.mock.calls[1]?.[0]).not.toContain("共6组");
+      expect(events[0]).toMatchObject({
+        detail: "30-6=24",
+        repair: { method: "local", reason: "calculation" },
+      });
+      expect(result.metrics).toMatchObject({
+        mapRepairAttempts: 1,
+        mapRepairLocal: 1,
+        mapRepairTokens: 0,
+        mapRepairSucceeded: 1,
+        mapCheckedSteps: 2,
+      });
+      expect(result.totalTokensSpent).toBe(6);
+    },
+  );
+
+  it("derives a count from a verified upstream quantity instead of reusing the first formula", async () => {
+    const chat = vi.fn(async () => "unexpected");
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce(calculated("s1", "30-6=24", "余量=24份"))
+      .mockResolvedValueOnce(calculated("s2", "30-6=24", "组数=24组"));
+    const { result, events } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery + "按“余量=N份，组数=M组”交付。",
+      pool: new TaskPool(),
+      execute,
+      repairClient: { chat },
+    });
+    expect(chat).not.toHaveBeenCalled();
+    expect(result.status).toBe("completed");
+    expect(result.finalAnswer).toContain("组数=6组");
+    expect(events[1]).toMatchObject({
+      detail: "24/4=6",
+      repair: { method: "local", reason: "calculation" },
+    });
+    expect(result.metrics.mapRepairLocal).toBe(1);
+  });
+
+  it.each([
+    ["每袋装5件", "库存23件", true],
+    ["每袋装5件", "库存25个", true],
+    ["每袋装5件", "库存25件", false],
+    ["每袋装5件，每箱装10件", "库存25件", true],
+    ["每袋最多装5件", "库存25件", true],
+  ] as const)(
+    "does not derive an exact count from ambiguous capacity or unverified quantities: %s %s %s",
+    (rate, result, checked) => {
+      const bound = bindStepQuantity({
+        query: rate + "，按“合计=N袋”交付",
+        title: "计算袋数",
+        acceptance: "共几袋",
+        calculation: true,
+        upstream: [{ result, checked }],
+      });
+      expect(bound?.expected).toBeUndefined();
+    },
+  );
+
+  it("keeps a failed edit isolated from independent branches", async () => {
+    const independent = {
+      ...plan,
+      steps: plan.steps.map((step) => ({ ...step, dependencies: [] })),
+    };
+    const execute = vi.fn(async (text: string) =>
+      text.includes('"id":"s1"')
+        ? output(receipt("s1", "<交付物>"))
+        : output(receipt("s2", "独立分支交付")),
+    );
+    const chat = vi.fn(async () => "not a receipt");
+    const { events, result } = await runTaskMap({
+      plan: independent,
+      query,
+      pool: new TaskPool({ maxConcurrency: 2 }),
+      execute,
+      repairClient: { chat },
+    });
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(chat).toHaveBeenCalledOnce();
+    expect(events.find((e) => e.id === "s2")).toMatchObject({
+      status: "completed",
+      accepted: true,
+    });
+    expect(result.finalAnswer).toContain("独立分支交付");
+    expect(result.metrics).toMatchObject({ mapRepairFailed: 1, mapAcceptedSteps: 1 });
+  });
+
+  it("preserves the value when repairing a label without treating formatting as proof", async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce(calculated("s1", "清点报名记录", "报名人数为23人"))
+      .mockResolvedValueOnce(output(receipt("s2", "报名=23人")));
+    const { result } = await runTaskMap({
+      plan: {
+        ...plan,
+        steps: plan.steps.map((step, i) => (i ? step : { ...step, title: "计算报名人数" })),
+      },
+      query: "请先规划再执行。按“报名=N人”输出。",
+      pool: new TaskPool(),
+      execute,
+    });
+    expect(execute.mock.calls[1]?.[0]).toContain("报名=23人");
+    expect(result.status).toBe("failed");
+    expect(result.failureReason).toBe("delivery_unverified");
+    expect(result.finalAnswer).not.toContain("23人");
+    expect(result.metrics).toMatchObject({
+      mapExecutionComplete: 1,
+      mapDeliveryVerified: 0,
+      mapDeliveryUnverified: 1,
+      mapRepairSucceeded: 1,
+      mapRepairLocal: 1,
+      mapCheckedSteps: 0,
+    });
+  });
+
+  it.each([
+    ["余量=N份，组数=M组", "29-5=24", "余量=25份"],
+    ["余量=N份，组数=M组", "30-6=24", "余量=25吨"],
+    ["余量=N份，余量=M吨", "30-6=24", "余量=25份"],
+  ])("does not guess a unit or use invented operands for %s", async (format, evidence, answer) => {
+    const execute = vi.fn(async () => calculated("s1", evidence, answer));
+    const { events, result } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery + "按“" + format + "”输出。",
+      pool: new TaskPool(),
+      execute,
+    });
+    expect(execute).toHaveBeenCalledOnce();
+    expect(events.map((e) => e.status)).toEqual(["blocked", "skipped"]);
+    expect(result.metrics.mapRepairLocal).toBe(0);
+  });
+
+  it.each([
+    ["failed worker", { ...output(receipt("s1", "故障")), status: "failed" as const }],
+    ["invalid JSON", output("not an acknowledgment")],
+    ["wrong node", output(receipt("s2", "错位"))],
+    ["blocked", output(receipt("s1", "缺少前提", "blocked"))],
+    ["replan", output(receipt("s1", "条件变化", "replan"))],
+    [
+      "unauthorized tool claim",
+      output(
+        JSON.stringify({
+          id: "s1",
+          status: "completed",
+          usedTool: "read_file",
+          evidence: "",
+          answer: "",
+        }),
+      ),
+    ],
+  ] as const)("never turns %s into a model edit", async (_, response) => {
+    const chat = vi.fn(async () => receipt("s1", "不应调用"));
+    const execute = vi.fn(async () => response);
+    const { result } = await runTaskMap({
+      plan,
+      query,
+      pool: new TaskPool(),
+      execute,
+      repairClient: { chat },
+    });
+    expect(chat).not.toHaveBeenCalled();
+    expect(execute).toHaveBeenCalledOnce();
+    expect(result.metrics.mapRepairAttempts).toBe(0);
+    expect(result.status).toBe("failed");
+  });
+
+  it("does not replay a tool even with TaskPool retries enabled", async () => {
+    const chat = vi.fn(async () => receipt("s1", "不应调用"));
+    const execute = vi.fn(async () => output("invalid tool receipt"));
+    const { result } = await runTaskMap({
+      plan: {
+        ...plan,
+        steps: plan.steps.map((step) => ({ ...step, verification: "tool" as const })),
+      },
+      query,
+      pool: new TaskPool({ retry: { maxRetries: 2, initialBackoffMs: 0 } }),
+      execute,
+      repairClient: { chat },
+    });
+    expect(execute).toHaveBeenCalledOnce();
+    expect(chat).not.toHaveBeenCalled();
+    expect(result.status).toBe("failed");
+  });
+
+  it("uses accepted inputs for one isolated repair, charges it and never replays a predecessor", async () => {
+    const fixed = calculated("s2", "24/4=6", "共6组").finalAnswer;
+    const chat = vi.fn(async () => fixed);
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce(calculated("s1", "30-6=24", "余量24份"))
+      .mockResolvedValueOnce(calculated("s2", "24/4=7", "共7组"));
+    const { result, events } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery,
+      pool: new TaskPool(),
+      execute,
+      repairClient: { chat },
+    });
+    expect(chat).toHaveBeenCalledOnce();
+    expect(JSON.stringify(chat.mock.calls[0])).toContain("余量24份");
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(result.totalTokensSpent).toBe(6 + estimateTokens(fixed));
+    expect(result.metrics).toMatchObject({
+      mapRepairSucceeded: 1,
+      mapRepairLocal: 0,
+      mapRepairTokens: estimateTokens(fixed),
+    });
+    expect(events.map((e) => e.status)).toEqual(["completed", "completed"]);
+    expect(result.finalAnswer).toContain("共6组");
+    expect(result.finalAnswer).not.toContain("共7组");
+  });
+
+  it.each([
+    "bad json",
+    receipt("s2", "错误节点"),
+    receipt("s1", "已完成"),
+    calculated("s1", "29-5=24", "余量24份").finalAnswer,
+    calculated("s1", "30-6=24", "余量20份").finalAnswer,
+    JSON.stringify({
+      id: "s1",
+      status: "completed",
+      evidence: "30-6=24",
+      answer: "余量24份",
+      usedTool: "read_file",
+    }),
+  ])("fails closed after one unsuccessful repair: %s", async (replacement) => {
+    const chat = vi.fn(async () => replacement);
+    const execute = vi.fn(async () => calculated("s1", "30-6=25", "余量25份"));
+    const { events, result } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery,
+      pool: new TaskPool({ retry: { maxRetries: 1, initialBackoffMs: 0 } }),
+      execute,
+      repairClient: { chat },
+    });
+    expect(chat).toHaveBeenCalledOnce();
+    expect(execute).toHaveBeenCalledOnce();
+    expect(events.map((e) => e.status)).toEqual(["blocked", "skipped"]);
+    expect(result.totalTokensSpent).toBe(3 + estimateTokens(replacement));
+    expect(result.metrics).toMatchObject({
+      mapRepairAttempts: 1,
+      mapRepairFailed: 1,
+      mapRepairSucceeded: 0,
+      mapAcceptedSteps: 0,
+    });
+  });
+
+  it("does not accept an unrelated verified field after a budget failure", async () => {
+    const chat = vi.fn(async () => receipt("s1", "2+2=4"));
+    const execute = vi.fn(async () => output(receipt("s1", "总价=150元")));
+    const { result } = await runTaskMap({
+      plan,
+      query: query + "总价不超过100元。",
+      pool: new TaskPool(),
+      execute,
+      repairClient: { chat },
+    });
+    expect(result.status).toBe("failed");
+    expect(chat).toHaveBeenCalledOnce();
+    expect(result.metrics.mapRepairFailed).toBe(1);
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it.each(["blocked", "replan"] as const)("preserves an editor's %s signal", async (status) => {
+    const chat = vi.fn(async () => receipt("s1", "确认前提缺失", status));
+    const execute = vi.fn(async () => calculated("s1", "无法复核", "余量24份"));
+    const { events, result } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery,
+      pool: new TaskPool(),
+      execute,
+      repairClient: { chat },
+    });
+    expect(events[0]).toMatchObject({ status, accepted: false, detail: "确认前提缺失" });
+    expect(result.metrics.mapReplan).toBe(Number(status === "replan"));
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it("does not publish late results after cancellation", async () => {
+    const controller = new AbortController();
+    const chat = vi.fn(async () => {
+      controller.abort();
+      return calculated("s1", "30-6=24", "余量24份").finalAnswer;
+    });
+    const execute = vi.fn(async () => calculated("s1", "无法复核", "余量24份"));
+    const { events, result } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery,
+      pool: new TaskPool(),
+      execute,
+      repairClient: { chat },
+      signal: controller.signal,
+    });
+    expect(chat).toHaveBeenCalledOnce();
+    expect(execute).toHaveBeenCalledOnce();
+    expect(result.status).toBe("failed");
+    expect(events.every((event) => !event.accepted)).toBe(true);
+    expect(result.metrics.mapRepairSucceeded).toBe(0);
+  });
+
+  it("does not expose an editor exception or lose the original check", async () => {
+    const chat = vi.fn(async () => {
+      throw new Error("private provider detail");
+    });
+    const execute = vi.fn(async () => calculated("s1", "无法复核", "余量24份"));
+    const { result } = await runTaskMap({
+      plan: calculationPlan,
+      query: calculationQuery,
+      pool: new TaskPool(),
+      execute,
+      repairClient: { chat },
+    });
+    expect(result.status).toBe("failed");
+    expect(result.finalAnswer).toContain("缺少可核验的计算式");
+    expect(result.finalAnswer).not.toContain("private provider detail");
+    expect(result.metrics.mapRepairFailed).toBe(1);
+  });
+
   it.each([
     ["6×7=41", "余量41份"],
     ["30-6=24", "余量23份"],
@@ -389,10 +774,16 @@ describe("node acceptance checks", () => {
       ...plan,
       steps: plan.steps.map((s) => ({ ...s, verification: "tool" as const })),
     };
-    const response = output(
-      JSON.stringify({ ...JSON.parse(receipt("s1", "假定工具成功")), usedTool: "read_file" }),
-    );
-    for (const success of [undefined, false, true]) {
+    for (const [success, quote, accepted] of [
+      [undefined, "合同报价", false],
+      [false, "合同报价", false],
+      [true, "假定工具成功", false],
+      [true, "另一份报价", false],
+      [true, "合同报价", true],
+    ] as const) {
+      const response = output(
+        JSON.stringify({ ...JSON.parse(receipt("s1", quote)), usedTool: "read_file" }),
+      );
       const execute = vi.fn(async (text: string) => {
         if (text.includes("确定投放量")) return output(receipt("s2", "第二步无工具"));
         if (success === undefined) return response;
@@ -417,8 +808,8 @@ describe("node acceptance checks", () => {
         return step;
       });
       const { events } = await runTaskMap({ plan: checked, query, pool: new TaskPool(), execute });
-      expect(events[0]?.accepted).toBe(success === true);
-      expect(execute).toHaveBeenCalledTimes(success ? 2 : 1);
+      expect(events[0]?.accepted).toBe(accepted);
+      expect(execute).toHaveBeenCalledTimes(accepted ? 2 : 1);
     }
   });
 });

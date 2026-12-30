@@ -269,7 +269,11 @@ describe("IPC handler registration", () => {
             alternatives: ["扩容后再备份"],
           },
         });
-        journal.append({ ...receipt, stepId: "s1" });
+        journal.append({
+          ...receipt,
+          stepId: "s1",
+          repair: { method: "local", reason: "calculation" },
+        });
         journal.append({
           ...receipt,
           stepId: "s2",
@@ -286,6 +290,9 @@ describe("IPC handler registration", () => {
       expect(plan.steps.map((s) => s.status)).toEqual(["completed", "blocked", undefined]);
       const message = formatPlanMessage(plan);
       expect(message).toContain("已验收 1/3");
+      expect(message).toContain("本地修复");
+      expect(plan.steps[0]?.repairMethod).toBe("local");
+      expect(plan.steps[1]?.repairMethod).toBeUndefined();
       expect(message).toContain("待验证：空间足够");
       expect(message).toContain("异议：快照可能失败");
       expect(message).toContain("备选：扩容后再备份");
@@ -308,6 +315,13 @@ describe("IPC handler registration", () => {
     });
     expect(content).toContain("已验收 0/1");
     expect(content).toContain("[未验收]");
+    const executed = {
+      ...plan,
+      steps: [{ ...step, status: "completed" as const, accepted: true }],
+    };
+    expect(formatPlanMessage({ ...executed, delivery: "unverified" })).toContain("交付未独立核实");
+    expect(formatPlanMessage({ ...executed, delivery: "contradicted" })).toContain("交付核验失败");
+    expect(formatPlanMessage({ ...executed, delivery: "verified" })).toContain("交付已核实");
     const draft = formatPlanMessage({
       ...plan,
       advisoryOnly: true,

@@ -21,7 +21,7 @@ export interface ExplicitPlanStep {
 
 export interface ExplicitPlan {
   goal: string;
-  source: "llm";
+  source: "llm" | "plan-graph";
   steps: ExplicitPlanStep[];
   judgment?: ExplicitPlanJudgment;
   /** 展示时截断或修复过结构，不能据此启动节点。 */

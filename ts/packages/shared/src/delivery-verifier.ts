@@ -10,11 +10,14 @@ export interface DeliveryVerificationInput {
   answer: string;
   evidence?: string;
   acceptance?: string;
+  /** Only explicit user-requested fields may cross a dependency edge. */
+  inherited?: readonly DeliveryField[];
   /** Only an assembled final delivery must cover all requested fields. */
   final?: boolean;
 }
 
-type Field = { label: string; unit: string; value: string };
+export type DeliveryField = { label: string; unit: string; value: string };
+type Field = DeliveryField;
 type Limit = Field & { operator: string };
 
 const unknown = (): ArithmeticClaimCheck => ({ status: "unverified", checked: 0 });
@@ -91,7 +94,7 @@ function fields(text: string): Field[] {
 
 function requestedFields(query: string): Field[] {
   if (
-    !/(?:按|用|以)(?:以下|如下|指定)?(?:格式)?\s*[“"「]|(?:输出格式|交付格式|写成|交付|输出|返回|给出|列出|写为)/u.test(
+    !/(?:按|用|以)(?:以下|如下|指定)?(?:格式)?\s*[“"「]|(?:输出格式|交付格式|写成|交付|输出|返回|给出|列出|写为|写出)/u.test(
       query,
     ) ||
     /(?:无需|不必|不要|不要求|不限|可选|或者|任选|含义|什么意思)/u.test(query)
@@ -112,6 +115,85 @@ function requestedFields(query: string): Field[] {
 
 type FieldName = Pick<Field, "label" | "unit">;
 export type DeliveryCheck = ArithmeticClaimCheck & { failedField?: FieldName };
+
+/** Compare the intersection of exact bounds, including strict endpoints.
+ * Different fields and currencies are unrelated. Never use a model-proposed
+ * threshold as a replacement for the user's limit. */
+export function planLimitConflict(query: string, acceptance = ""): string | undefined {
+  if (query.length > 4096 || acceptance.length > 4096) return;
+  const user = limits(normalize(query));
+  const proposed = limits(normalize(acceptance), true);
+  const intervals = new Map<string, { lower?: Limit; upper?: Limit }>();
+  for (const bound of [...user, ...proposed]) {
+    const name = key(bound);
+    const interval = intervals.get(name) ?? {};
+    if (
+      ["=", ">", ">="].includes(bound.operator) &&
+      (!interval.lower ||
+        compareNumericExpressions(
+          bound.value,
+          bound.operator === ">" ? ">=" : ">",
+          interval.lower.value,
+        ))
+    )
+      interval.lower = bound;
+    if (
+      ["=", "<", "<="].includes(bound.operator) &&
+      (!interval.upper ||
+        compareNumericExpressions(
+          bound.value,
+          bound.operator === "<" ? "<=" : "<",
+          interval.upper.value,
+        ))
+    )
+      interval.upper = bound;
+    intervals.set(name, interval);
+    const { lower, upper } = interval;
+    if (lower && upper) {
+      const strict = lower.operator === ">" || upper.operator === "<";
+      if (compareNumericExpressions(lower.value, strict ? "<" : "<=", upper.value) === false)
+        return (
+          lower.label +
+          "的下限 " +
+          lower.operator +
+          lower.value +
+          lower.unit +
+          " 与上限 " +
+          upper.operator +
+          upper.value +
+          upper.unit +
+          " 冲突"
+        );
+    }
+  }
+  return undefined;
+}
+
+export function deliveryFields(query: string, answer: string): DeliveryField[] {
+  if (
+    query.length > 4096 ||
+    answer.length > 4096 ||
+    context.test(query) ||
+    context.test(answer) ||
+    /\d,\d{3}\b/u.test(answer)
+  )
+    return [];
+  const wanted = new Set(requestedFields(normalize(query)).map(key));
+  return fields(normalize(answer)).filter((field) => wanted.has(key(field)));
+}
+
+/** Collapse diamond-shaped dependencies. Do not pick a winner when two
+ * accepted branches disagree on the same named output. */
+export function mergeDeliveryFields(values: readonly DeliveryField[]) {
+  const seen = new Map<string, DeliveryField>();
+  for (const field of values) {
+    const previous = seen.get(key(field));
+    if (previous && compareNumericExpressions(previous.value, "=", field.value) === false)
+      return { fields: [], conflict: field };
+    seen.set(key(field), field);
+  }
+  return { fields: [...seen.values()] };
+}
 
 /** A revision must address the field that failed, even if another check passes. */
 export function coversFailedField(answer: string, field: FieldName): boolean {
@@ -145,7 +227,7 @@ export function verifyDelivery(input: DeliveryVerificationInput): DeliveryCheck 
   }
   const request = normalize(query);
   const outputs = fields(delivery);
-  const seen = new Map<string, Field>();
+  const seen = new Map<string, Field>((input.inherited ?? []).map((field) => [key(field), field]));
   for (const field of [...outputs, ...fields(support)]) {
     const prior = seen.get(key(field));
     if (prior && compareNumericExpressions(prior.value, "=", field.value) === false) {

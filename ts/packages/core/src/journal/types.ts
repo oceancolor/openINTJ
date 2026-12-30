@@ -90,6 +90,13 @@ export const JournalEventSchema = z.discriminatedUnion("type", [
     status: z.enum(["completed", "blocked", "replan", "failed", "skipped"]),
     accepted: z.boolean(),
     detail: z.string().max(300),
+    // Only terminal outcomes are journalled. Never store the rejected draft here.
+    repair: z
+      .object({
+        reason: z.enum(["receipt", "calculation", "delivery"]),
+        method: z.enum(["local", "model"]),
+      })
+      .optional(),
   }),
   JournalEventBaseSchema.extend({
     type: z.literal("react.thought"),

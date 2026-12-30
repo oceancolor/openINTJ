@@ -451,6 +451,7 @@ export const ChatResponseSchema = z.object({
       goal: z.string(),
       source: z.string(),
       advisoryOnly: z.boolean().optional(),
+      delivery: z.enum(["verified", "unverified", "contradicted"]).optional(),
       judgment: z
         .object({
           stance: z.enum(["support", "conditional", "challenge", "uncertain"]),
@@ -471,6 +472,7 @@ export const ChatResponseSchema = z.object({
           replanIf: z.string().optional(),
           status: z.enum(["completed", "blocked", "replan", "failed", "skipped"]).optional(),
           accepted: z.boolean().optional(),
+          repairMethod: z.enum(["local", "model"]).optional(),
           detail: z.string().max(100).optional(),
         }),
       ),

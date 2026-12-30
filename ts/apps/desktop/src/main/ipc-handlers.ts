@@ -935,6 +935,16 @@ export const registerIpcHandlers = (
             const plan = serializePlanForClient(ev);
             planPayload = {
               ...plan,
+              ...(result.metrics.mapExecutionComplete === 1
+                ? {
+                    delivery:
+                      result.status === "completed" && result.metrics.mapDeliveryVerified === 1
+                        ? "verified"
+                        : result.metrics.intjVerificationFailed === 1
+                          ? "contradicted"
+                          : "unverified",
+                  }
+                : {}),
               steps: plan.steps.map((step) => {
                 const last = events.find(
                   (e) => e.seq > ev.seq && e.type === "plan.step" && e.stepId === step.id,
@@ -946,7 +956,13 @@ export const registerIpcHandlers = (
                   status !== "completed" && !/[{}]|\[|```/.test(detail)
                     ? detail.trim().replace(/\s+/gu, " ").slice(0, 100)
                     : "";
-                return { ...step, status, accepted, ...(reason ? { detail: reason } : {}) };
+                return {
+                  ...step,
+                  status,
+                  accepted,
+                  ...(last.repair ? { repairMethod: last.repair.method } : {}),
+                  ...(reason ? { detail: reason } : {}),
+                };
               }),
             };
           }

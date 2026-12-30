@@ -20,8 +20,14 @@ export const formatPlanMessage = (plan: Plan): string => {
   const numbered = new Map(steps.map((step, i) => [step.id, i + 1]));
   const tracked = !plan.advisoryOnly && steps.some((step) => step.status);
   const passed = steps.filter((step) => step.status === "completed" && step.accepted).length;
+  const delivery = {
+    verified: "交付已核实",
+    unverified: "交付未独立核实",
+    contradicted: "交付核验失败",
+  };
   const heading = tracked
-    ? `任务地图 · 已验收 ${passed}/${steps.length}`
+    ? `任务地图 · 节点已验收 ${passed}/${steps.length}` +
+      (plan.delivery ? " · " + delivery[plan.delivery] : "")
     : plan.advisoryOnly
       ? "计划草案 · 仅供参考"
       : "执行计划";
@@ -46,6 +52,7 @@ export const formatPlanMessage = (plan: Plan): string => {
       deps && `依赖：${deps}`,
       `验收：${step.acceptance}`,
       step.verification === "tool" && "需工具证据",
+      tracked && step.repairMethod && (step.repairMethod === "local" ? "本地修复" : "模型修订"),
       !tracked && step.blockedIf && `暂停条件：${step.blockedIf}`,
       !tracked && step.replanIf && `重规划条件：${step.replanIf}`,
     ];
